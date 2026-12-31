@@ -5,7 +5,6 @@ object HevBridge {
 
     init {
         try {
-            System.loadLibrary("hev-socks5-tunnel")
             System.loadLibrary("hev_jni")
             loaded = true
             LogStore.add("Hev", "libs loaded")
