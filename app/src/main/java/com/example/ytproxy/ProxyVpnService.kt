@@ -75,10 +75,10 @@ class ProxyVpnService : VpnService() {
             .addAddress("10.0.0.2", 32)
             .addDnsServer("8.8.8.8")
             .setMtu(1500)
-            .addDisallowedApplication(packageName)
-        
+
         if (allowedApps.isEmpty()) {
             builder.addRoute("0.0.0.0", 0)
+            try { builder.addDisallowedApplication(packageName) } catch (_: Exception) {}
         } else {
             allowedApps.forEach { pkg ->
                 try { builder.addAllowedApplication(pkg) } catch (_: Exception) {}

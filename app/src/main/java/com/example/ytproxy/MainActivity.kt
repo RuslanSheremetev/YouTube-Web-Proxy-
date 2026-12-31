@@ -266,8 +266,18 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
                 }
             },
             confirmButton = {
-                Button(onClick = { showAppSelector = false }) {
-                    Text("OK (${selectedApps.size})")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        val newSet = selectedApps.toMutableSet()
+                        newSet.add("com.google.android.youtube")
+                        newSet.add("com.google.android.gms")
+                        newSet.add("com.google.android.gsf")
+                        selectedApps = newSet
+                        prefs.edit().putStringSet("allowed_apps", newSet).apply()
+                    }) { Text("YT+GMS") }
+                    Button(onClick = { showAppSelector = false }) {
+                        Text("OK (${selectedApps.size})")
+                    }
                 }
             }
         )
