@@ -109,7 +109,9 @@ class LocalSocks5Server(
             ssl.startHandshake()
 
             val tlsOut = ssl.outputStream
-            tlsOut.write("CONNECT $host:$port HTTP/1.1\r\nHost: $host:$port\r\n\r\n".toByteArray())
+            val authLine = if (BuildConfig.PROXY_TOKEN.isNotEmpty())
+                "Proxy-Authorization: Bearer ${BuildConfig.PROXY_TOKEN}\r\n" else ""
+            tlsOut.write("CONNECT $host:$port HTTP/1.1\r\nHost: $host:$port\r\n$authLine\r\n".toByteArray())
             tlsOut.flush()
 
             val tlsIn = ssl.inputStream

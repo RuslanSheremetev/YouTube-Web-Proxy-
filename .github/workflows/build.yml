@@ -57,6 +57,8 @@ jobs:
           find "$GITHUB_WORKSPACE/app/src/main/jniLibs" -type f | sort
 
       - name: Build debug APK
+        env:
+          PROXY_TOKEN: ${{ secrets.PROXY_TOKEN }}
         run: gradle assembleDebug
 
       - name: Check APK libs
