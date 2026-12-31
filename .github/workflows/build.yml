@@ -25,9 +25,9 @@ jobs:
         run: |
           yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125" > /dev/null
 
-      - name: Clone hev-socks5-tunnel
+      - name: Clone hev-socks5-tunnel (recursive)
         run: |
-          git clone --depth 1 https://github.com/heiher/hev-socks5-tunnel.git /tmp/hev
+          git clone --recursive --depth 1 https://github.com/heiher/hev-socks5-tunnel.git /tmp/hev
 
       - name: Build hev .so
         run: |
