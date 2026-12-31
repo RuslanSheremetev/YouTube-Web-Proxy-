@@ -6,6 +6,7 @@ import java.io.File
 object HevBridge {
     private var loaded = false
     private var tried = false
+    private var nativeDir: String = ""
 
     private fun ensureLoaded() {
         if (tried) return
@@ -19,8 +20,18 @@ object HevBridge {
         }
     }
 
+    external fun setNativeDir(dir: String)
     external fun start(configPath: String, tunFd: Int): Int
     external fun stop()
+
+    fun setNativeDirSafe(dir: String) {
+        nativeDir = dir
+        ensureLoaded()
+        if (!loaded) return
+        try { setNativeDir(dir) } catch (e: Throwable) {
+            LogStore.add("Hev", "setNativeDir failed: ${e.message}")
+        }
+    }
 
     private fun writeConfig(ctx: Context, socks5Addr: String, socks5Port: Int): String {
         val f = File(ctx.filesDir, "hev-socks5-tunnel.conf")
