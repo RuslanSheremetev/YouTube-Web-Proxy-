@@ -21,6 +21,7 @@ class LocalSocks5Server(
     fun start() {
         running = true
         server = ServerSocket(listenPort, 50, InetAddress.getByName("127.0.0.1"))
+        LogStore.add("Socks5", "listening on 127.0.0.1:$listenPort")
         Thread {
             while (running) {
                 val client = try { server?.accept() } catch (e: Exception) { null }
@@ -33,6 +34,7 @@ class LocalSocks5Server(
         running = false
         try { server?.close() } catch (_: Exception) {}
         pool.shutdownNow()
+        LogStore.add("Socks5", "stopped")
     }
 
     private fun handle(client: Socket) {
@@ -40,7 +42,6 @@ class LocalSocks5Server(
             val ins = c.getInputStream()
             val outs = c.getOutputStream()
 
-            // 1. greeting
             val ver = ins.read()
             val nmethods = ins.read()
             val methods = ByteArray(nmethods); ins.read(methods)
@@ -48,7 +49,6 @@ class LocalSocks5Server(
             outs.write(byteArrayOf(5, 0))
             outs.flush()
 
-            // 2. request
             val header = ByteArray(4); ins.read(header)
             if (header[0] != 5.toByte() || header[1] != 1.toByte()) return
             val atyp = header[3].toInt() and 0xFF
@@ -70,24 +70,23 @@ class LocalSocks5Server(
                 else -> return
             }
             val port = ((ins.read() shl 8) or ins.read())
+            LogStore.add("Socks5", "CONNECT $host:$port")
 
-            // 3. TLS к нашему прокси
             val tls = SSLSocketFactory.getDefault().createSocket(tlsHost, tlsPort) as SSLSocket
             tls.soTimeout = 30_000
             val tlsOut = tls.outputStream
             tlsOut.write("CONNECT $host:$port HTTP/1.1\r\nHost: $host:$port\r\n\r\n".toByteArray())
             tlsOut.flush()
 
-            // 4. читаем ответ
             val tlsIn = tls.inputStream
             val status = readLine(tlsIn)
             if (!status.contains("200")) {
+                LogStore.add("Socks5", "proxy rejected $host:$port -> $status")
                 outs.write(byteArrayOf(5, 1, 0, 1, 0,0,0,0, 0,0)); outs.flush()
                 return
             }
             outs.write(byteArrayOf(5, 0, 0, 1, 0,0,0,0, 0,0)); outs.flush()
 
-            // 5. пересылка
             val t1 = Thread { copy(c.getInputStream(), tlsOut) }
             val t2 = Thread { copy(tlsIn, c.getOutputStream()) }
             t1.start(); t2.start()
