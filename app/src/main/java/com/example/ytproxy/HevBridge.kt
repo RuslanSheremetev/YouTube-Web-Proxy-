@@ -1,11 +1,11 @@
 package com.example.ytproxy
 
+import android.content.Context
 import java.io.File
 
 object HevBridge {
     private var loaded = false
     private var tried = false
-    private var nativeDir: String = ""
 
     private fun ensureLoaded() {
         if (tried) return
@@ -14,40 +14,46 @@ object HevBridge {
             System.loadLibrary("hev_jni")
             loaded = true
             LogStore.add("Hev", "hev_jni loaded")
-            if (nativeDir.isNotEmpty()) {
-                val f = File(nativeDir, "libhev-socks5-tunnel.so")
-                LogStore.add("Hev", "nativeLib exists=${f.exists()} path=${f.absolutePath}")
-            }
         } catch (e: Throwable) {
             LogStore.add("Hev", "hev_jni load failed: ${e.javaClass.simpleName}: ${e.message}")
         }
     }
 
-    external fun setDirs(filesDir: String, nativeDir: String)
-    external fun start(socks5Addr: String, socks5Port: Int, tunFd: Int): Int
+    external fun start(configPath: String, tunFd: Int): Int
     external fun stop()
 
-    fun setNativeDir(dir: String) { nativeDir = dir }
-
-    fun setDirsSafe(filesDir: String, ndir: String) {
-        nativeDir = ndir
-        ensureLoaded()
-        if (!loaded) return
-        try { setDirs(filesDir, ndir) } catch (e: Throwable) {
-            LogStore.add("Hev", "setDirs failed: ${e.message}")
-        }
+    private fun writeConfig(ctx: Context, socks5Addr: String, socks5Port: Int): String {
+        val f = File(ctx.filesDir, "hev-socks5-tunnel.conf")
+        f.writeText(
+            """
+            tunnel:
+              name: tun0
+              mtu: 8500
+              multi-queue: false
+              ipv4: 198.18.0.1
+              ipv6: 'fc00::1'
+              icmp: 'off'
+            socks5:
+              port: $socks5Port
+              address: $socks5Addr
+              domain-address-type: unspec
+              udp: 'udp'
+            """.trimIndent() + "\n"
+        )
+        LogStore.add("Hev", "wrote config ${f.absolutePath}")
+        return f.absolutePath
     }
 
-    fun startSafe(addr: String, port: Int, fd: Int): Boolean {
+    fun startSafe(ctx: Context, addr: String, port: Int, fd: Int): Boolean {
         ensureLoaded()
         if (!loaded) {
             LogStore.add("Hev", "not loaded, skip start")
             return false
         }
         return try {
-            val r = start(addr, port, fd)
-            LogStore.add("Hev", "start($addr:$port, fd=$fd) -> $r")
-            if (r != 0) LogStore.add("Hev", "error code: $r")
+            val cfg = writeConfig(ctx, addr, port)
+            val r = start(cfg, fd)
+            LogStore.add("Hev", "start($cfg, fd=$fd) -> $r")
             r == 0
         } catch (e: Throwable) {
             LogStore.add("Hev", "start failed: ${e.javaClass.simpleName}: ${e.message}")
