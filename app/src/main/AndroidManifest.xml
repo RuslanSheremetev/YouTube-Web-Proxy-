@@ -7,6 +7,7 @@
 
     <application
         android:name=".App"
+        android:extractNativeLibs="true"
         android:allowBackup="true"
         android:label="YT Proxy"
         android:supportsRtl="true"

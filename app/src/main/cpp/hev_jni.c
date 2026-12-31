@@ -44,9 +44,15 @@ static int load_hev(void) {
     LOGI("dlopen %s", path);
     g_lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!g_lib) {
-        const char *e = dlerror();
-        set_error("dlopen(%s) failed: %s", path, e ? e : "unknown");
-        return -1;
+        const char *e1 = dlerror();
+        LOGI("dlopen(path) failed: %s, trying by name", e1 ? e1 : "unknown");
+        g_lib = dlopen("libhev-socks5-tunnel.so", RTLD_NOW | RTLD_LOCAL);
+        if (!g_lib) {
+            const char *e2 = dlerror();
+            set_error("dlopen(path) failed: %s; dlopen(name) failed: %s",
+                      e1 ? e1 : "unknown", e2 ? e2 : "unknown");
+            return -1;
+        }
     }
     g_main = (fn_main_t)dlsym(g_lib, "hev_socks5_tunnel_main");
     g_quit = (fn_quit_t)dlsym(g_lib, "hev_socks5_tunnel_quit");
