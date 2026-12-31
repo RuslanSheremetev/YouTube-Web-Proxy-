@@ -1,13 +1,12 @@
 package com.example.ytproxy
 
-import android.app.Service
 import android.content.Intent
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
-import java.net.InetSocketAddress
 
 class ProxyVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
+    private val socks = LocalSocks5Server()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -19,6 +18,7 @@ class ProxyVpnService : VpnService() {
 
     private fun startVpn() {
         if (tun != null) return
+
         val builder = Builder()
             .setSession("YT Proxy")
             .addAddress("10.0.0.2", 32)
@@ -28,11 +28,14 @@ class ProxyVpnService : VpnService() {
 
         tun = builder.establish()
 
-        // TODO: здесь запускаем hev-socks5-tunnel и локальный SOCKS5-прокси
-        // Пока просто заглушка: TUN создан, трафик не проксируется.
+        socks.start()
+        val fd = tun!!.fd
+        HevBridge.start("127.0.0.1", 1080, fd)
     }
 
     private fun stopVpn() {
+        HevBridge.stop()
+        socks.stop()
         tun?.close()
         tun = null
         stopSelf()
