@@ -76,10 +76,8 @@ class ProxyVpnService : VpnService() {
             .addDnsServer("8.8.8.8")
             .setMtu(1500)
 
-        if (allowedApps.isEmpty()) {
+        if (allowedApps.isNotEmpty()) {
             builder.addRoute("0.0.0.0", 0)
-            try { builder.addDisallowedApplication(packageName) } catch (_: Exception) {}
-        } else {
             allowedApps.forEach { pkg ->
                 try { builder.addAllowedApplication(pkg) } catch (_: Exception) {}
             }
