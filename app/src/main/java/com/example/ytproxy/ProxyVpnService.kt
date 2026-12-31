@@ -73,6 +73,7 @@ class ProxyVpnService : VpnService() {
             .addRoute("0.0.0.0", 0)
             .addDnsServer("8.8.8.8")
             .setMtu(1500)
+            .addDisallowedApplication(packageName)
 
         tun = builder.establish()
         if (tun == null) {
