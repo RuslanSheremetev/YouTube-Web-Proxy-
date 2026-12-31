@@ -137,7 +137,6 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             }) { Text("Скопировать") }
 
             Button(onClick = { LogStore.clear(); logs = emptyList() }) { Text("Очистить") }
-            Button(onClick = { testSocks5() }) { Text("Тест SOCKS5") }
         }
 
         Spacer(Modifier.height(12.dp))
@@ -161,59 +160,4 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             }
         }
     }
-}
-
-
-private fun testSocks5() {
-    Thread {
-        try {
-            val s = Socket("127.0.0.1", 1080)
-            s.soTimeout = 5000
-            val out = s.getOutputStream()
-            val ins = s.getInputStream()
-
-            // greeting
-            out.write(byteArrayOf(5, 1, 0)); out.flush()
-            val resp = ByteArray(2); val n1 = ins.read(resp)
-            if (n1 < 2 || resp[0].toInt() != 5 || resp[1].toInt() != 0) {
-                LogStore.add("Socks5Test", "greeting failed: ${resp.joinToString()}")
-                s.close(); return@Thread
-            }
-
-            // CONNECT www.youtube.com:443
-            val host = "www.youtube.com"
-            val hb = host.toByteArray()
-            val req = ByteArray(4 + 1 + hb.size + 2)
-            req[0] = 5.toByte(); req[1] = 1.toByte(); req[2] = 0.toByte(); req[3] = 3.toByte()
-            req[4] = hb.size.toByte()
-            System.arraycopy(hb, 0, req, 5, hb.size)
-            req[5 + hb.size] = 0x01.toByte(); req[6 + hb.size] = 0xBB.toByte() // 443
-            out.write(req); out.flush()
-
-            val hdr = ByteArray(4); val n2 = ins.read(hdr)
-            if (n2 < 4) {
-                LogStore.add("Socks5Test", "connect response short")
-                s.close(); return@Thread
-            }
-            if (hdr[1].toInt() != 0) {
-                LogStore.add("Socks5Test", "CONNECT rejected: ${hdr.joinToString()}")
-                s.close(); return@Thread
-            }
-            // дочитать остаток (atyp + addr + port)
-            val atyp = hdr[3].toInt() and 0xFF
-            val len = when (atyp) {
-                1 -> 4 + 2
-                4 -> 16 + 2
-                3 -> { val l = ins.read(); l + 2 }
-                else -> 0
-            }
-            if (len > 0) {
-                val skip = ByteArray(len); ins.read(skip)
-            }
-            LogStore.add("Socks5Test", "OK: CONNECT $host:443 succeeded")
-            s.close()
-        } catch (e: Throwable) {
-            LogStore.add("Socks5Test", "failed: ${e.javaClass.simpleName}: ${e.message}")
-        }
-    }.start()
 }
