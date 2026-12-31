@@ -6,12 +6,18 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.Executors
+import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
+import java.security.cert.X509Certificate
 
 class LocalSocks5Server(
     private val listenPort: Int = 1080,
     private val tlsHost: String = "non.sheremetev.fun",
+    private val tlsIp: String = "48.102.177.8",
     private val tlsPort: Int = 443
 ) {
     private var server: ServerSocket? = null
@@ -35,6 +41,17 @@ class LocalSocks5Server(
         try { server?.close() } catch (_: Exception) {}
         pool.shutdownNow()
         LogStore.add("Socks5", "stopped")
+    }
+
+    private fun trustAllContext(): SSLContext {
+        val tm = object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
+            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
+            override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
+        }
+        val ctx = SSLContext.getInstance("TLS")
+        ctx.init(null, arrayOf<TrustManager>(tm), null)
+        return ctx
     }
 
     private fun handle(client: Socket) {
@@ -72,13 +89,23 @@ class LocalSocks5Server(
             val port = ((ins.read() shl 8) or ins.read())
             LogStore.add("Socks5", "CONNECT $host:$port")
 
-            val tls = SSLSocketFactory.getDefault().createSocket(tlsHost, tlsPort) as SSLSocket
-            tls.soTimeout = 30_000
-            val tlsOut = tls.outputStream
+            // TLS к нашему прокси по IP, с SNI tlsHost, без проверки сертификата (для теста)
+            val raw = Socket(tlsIp, tlsPort)
+            raw.soTimeout = 30_000
+            val ctx = trustAllContext()
+            val factory = ctx.socketFactory
+            val ssl = factory.createSocket(raw, tlsHost, tlsPort, true) as SSLSocket
+            ssl.sslParameters = ssl.sslParameters.apply {
+                serverNames = listOf(SNIHostName(tlsHost))
+                endpointIdentificationAlgorithm = null
+            }
+            ssl.startHandshake()
+
+            val tlsOut = ssl.outputStream
             tlsOut.write("CONNECT $host:$port HTTP/1.1\r\nHost: $host:$port\r\n\r\n".toByteArray())
             tlsOut.flush()
 
-            val tlsIn = tls.inputStream
+            val tlsIn = ssl.inputStream
             val status = readLine(tlsIn)
             if (!status.contains("200")) {
                 LogStore.add("Socks5", "proxy rejected $host:$port -> $status")
