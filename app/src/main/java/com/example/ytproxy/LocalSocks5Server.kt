@@ -112,6 +112,11 @@ class LocalSocks5Server(
                 outs.write(byteArrayOf(5, 1, 0, 1, 0,0,0,0, 0,0)); outs.flush()
                 return
             }
+            // дочитываем оставшиеся HTTP-заголовки до пустой строки
+            while (true) {
+                val line = readLine(tlsIn)
+                if (line.trim().isEmpty()) break
+            }
             outs.write(byteArrayOf(5, 0, 0, 1, 0,0,0,0, 0,0)); outs.flush()
 
             val t1 = Thread { copy(c.getInputStream(), tlsOut) }
