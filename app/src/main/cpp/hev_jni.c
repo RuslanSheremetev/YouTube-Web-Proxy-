@@ -17,7 +17,6 @@ typedef void (*fn_quit_t)(void);
 static void *g_lib = NULL;
 static fn_main_t g_main = NULL;
 static fn_quit_t g_quit = NULL;
-
 static pthread_t g_thread;
 static int g_running = 0;
 static char g_config_path[1024] = {0};
@@ -39,7 +38,6 @@ static int load_hev(void) {
         LOGE("dlopen failed: %s", dlerror());
         return -1;
     }
-
     g_main = (fn_main_t)dlsym(g_lib, "hev_socks5_tunnel_main");
     g_quit = (fn_quit_t)dlsym(g_lib, "hev_socks5_tunnel_quit");
     if (!g_main || !g_quit) {
