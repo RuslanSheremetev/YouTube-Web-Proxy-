@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -77,6 +79,8 @@ class MainActivity : ComponentActivity() {
 fun Screen(connected: Boolean, onToggle: () -> Unit) {
     val ctx = LocalContext.current
     var logs by remember { mutableStateOf(LogStore.snapshot()) }
+    val prefs = ctx.getSharedPreferences("ytproxy", Context.MODE_PRIVATE)
+    var token by remember { mutableStateOf(prefs.getString("proxy_token", "") ?: "") }
     // При запуске показываем файл last.log, если он есть
     LaunchedEffect(Unit) {
         val f = java.io.File(ctx.filesDir, "last.log")
@@ -104,7 +108,35 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(24.dp))
+
+        OutlinedTextField(
+            value = token,
+            onValueChange = { token = it },
+            label = { Text("Proxy Token") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.outlinedTextFieldColors(
+                textColor = Color.White,
+                cursorColor = Color.White,
+                focusedBorderColor = Color.Cyan,
+                unfocusedBorderColor = Color(0xFF555555),
+                focusedLabelColor = Color.Cyan,
+                unfocusedLabelColor = Color(0xFF888888)
+            )
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = {
+                prefs.edit().putString("proxy_token", token.trim()).apply()
+            }) { Text("Save Token") }
+            Button(onClick = {
+                token = ""
+                prefs.edit().remove("proxy_token").apply()
+            }) { Text("Clear") }
+        }
+
+        Spacer(Modifier.height(24.dp))
 
         Box(
             modifier = Modifier

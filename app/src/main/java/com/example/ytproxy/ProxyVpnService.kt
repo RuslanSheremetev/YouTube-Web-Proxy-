@@ -11,7 +11,7 @@ import androidx.core.app.NotificationCompat
 
 class ProxyVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
-    private val socks = LocalSocks5Server()
+    private val socks = LocalSocks5Server(this)
 
     override fun onCreate() {
         super.onCreate()

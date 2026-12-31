@@ -15,6 +15,7 @@ import javax.net.ssl.X509TrustManager
 import java.security.cert.X509Certificate
 
 class LocalSocks5Server(
+    private val context: android.content.Context,
     private val listenPort: Int = 1080,
     private val tlsHost: String = "non.sheremetev.fun",
     private val tlsIp: String = "48.102.177.8",
@@ -109,8 +110,9 @@ class LocalSocks5Server(
             ssl.startHandshake()
 
             val tlsOut = ssl.outputStream
-            val authLine = if (BuildConfig.PROXY_TOKEN.isNotEmpty())
-                "Proxy-Authorization: Bearer ${BuildConfig.PROXY_TOKEN}\r\n" else ""
+            val token = context.getSharedPreferences("ytproxy", android.content.Context.MODE_PRIVATE)
+                .getString("proxy_token", "") ?: ""
+            val authLine = if (token.isNotEmpty()) "Proxy-Authorization: Bearer $token\r\n" else ""
             tlsOut.write("CONNECT $host:$port HTTP/1.1\r\nHost: $host:$port\r\n$authLine\r\n".toByteArray())
             tlsOut.flush()
 
