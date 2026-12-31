@@ -50,7 +50,7 @@ static int load_hev(void) {
     g_stop = (fn_stop_t)dlsym(g_lib, "hev_socks5_tunnel_stop");
     if (!g_init || !g_fini || !g_run || !g_stop) {
         LOGE("dlsym failed: init=%p fini=%p run=%p stop=%p", g_init, g_fini, g_run, g_stop);
-        return -1;
+        return -2;
     }
     return 0;
 }
@@ -80,9 +80,10 @@ Java_com_example_ytproxy_HevBridge_start(JNIEnv *env, jobject thiz,
     const char *addr = (*env)->GetStringUTFChars(env, socks5_addr, NULL);
     LOGI("start: addr=%s port=%d fd=%d", addr, socks5_port, tun_fd);
 
-    if (load_hev() != 0) {
+    int lr = load_hev();
+    if (lr != 0) {
         (*env)->ReleaseStringUTFChars(env, socks5_addr, addr);
-        return -1;
+        return lr; // -1 dlopen, -2 dlsym
     }
 
     char conf_path[600];
@@ -96,7 +97,7 @@ Java_com_example_ytproxy_HevBridge_start(JNIEnv *env, jobject thiz,
     if (!f) {
         LOGE("open %s failed", conf_path);
         (*env)->ReleaseStringUTFChars(env, socks5_addr, addr);
-        return -1;
+        return -3;
     }
     fprintf(f,
         "tunnel:\n"
@@ -116,7 +117,7 @@ Java_com_example_ytproxy_HevBridge_start(JNIEnv *env, jobject thiz,
     if (r < 0) {
         LOGE("init failed: %d", r);
         (*env)->ReleaseStringUTFChars(env, socks5_addr, addr);
-        return r;
+        return -100 + r; // -100 + отрицательный код init
     }
     g_inited = 1;
 

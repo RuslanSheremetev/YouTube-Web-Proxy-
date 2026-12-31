@@ -37,6 +37,7 @@ object HevBridge {
         return try {
             val r = start(addr, port, fd)
             LogStore.add("Hev", "start($addr:$port, fd=$fd) -> $r")
+            if (r != 0) LogStore.add("Hev", "error code: $r")
             r == 0
         } catch (e: Throwable) {
             LogStore.add("Hev", "start failed: ${e.javaClass.simpleName}: ${e.message}")
