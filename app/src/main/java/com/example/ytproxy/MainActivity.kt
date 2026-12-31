@@ -116,8 +116,9 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             label = { Text("Proxy Token") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.outlinedTextFieldColors(
-                textColor = Color.White,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
                 cursorColor = Color.White,
                 focusedBorderColor = Color.Cyan,
                 unfocusedBorderColor = Color(0xFF555555),
