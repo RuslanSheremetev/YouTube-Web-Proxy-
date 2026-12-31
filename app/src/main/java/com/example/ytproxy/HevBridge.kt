@@ -42,7 +42,7 @@ object HevBridge {
               name: tun0
               mtu: 8500
               multi-queue: false
-              ipv4: 198.18.0.1
+              ipv4: 172.19.0.1
               ipv6: 'fc00::1'
               icmp: 'off'
             socks5:
@@ -50,6 +50,12 @@ object HevBridge {
               address: $socks5Addr
               domain-address-type: unspec
               udp: 'udp'
+            mapdns:
+              address: 8.8.8.8
+              port: 53
+              network: 198.18.0.0
+              netmask: 255.255.0.0
+              cache-size: 10000
             """.trimIndent() + "\n"
         )
         LogStore.add("Hev", "wrote config ${f.absolutePath}")

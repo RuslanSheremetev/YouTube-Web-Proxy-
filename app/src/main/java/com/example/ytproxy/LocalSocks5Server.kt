@@ -68,7 +68,12 @@ class LocalSocks5Server(
             outs.flush()
 
             val header = ByteArray(4); ins.read(header)
-            if (header[0] != 5.toByte() || header[1] != 1.toByte()) return
+            if (header[0] != 5.toByte()) return
+            if (header[1] != 1.toByte()) {
+                LogStore.add("Socks5", "cmd=${header[1].toInt()} (3=UDP) -> reject")
+                try { outs.write(byteArrayOf(5, 7, 0, 1, 0,0,0,0, 0,0)); outs.flush() } catch (_: Exception) {}
+                return
+            }
             val atyp = header[3].toInt() and 0xFF
             val host: String
             when (atyp) {
