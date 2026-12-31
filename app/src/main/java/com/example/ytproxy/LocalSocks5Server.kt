@@ -121,10 +121,23 @@ class LocalSocks5Server(
             }
             outs.write(byteArrayOf(5, 0, 0, 1, 0,0,0,0, 0,0)); outs.flush()
 
-            val t1 = Thread { copy(c.getInputStream(), tlsOut) }
-            val t2 = Thread { copy(tlsIn, c.getOutputStream()) }
+            val t1 = Thread {
+                copy(c.getInputStream(), tlsOut) {
+                    // EOF from client -> half-close toward proxy, keep reverse direction
+                    try { ssl.shutdownOutput() } catch (_: Exception) {
+                        try { raw.shutdownOutput() } catch (_: Exception) {}
+                    }
+                }
+            }
+            val t2 = Thread {
+                copy(tlsIn, c.getOutputStream()) {
+                    // EOF from proxy -> FIN to client, client input stays open
+                    try { c.shutdownOutput() } catch (_: Exception) {}
+                }
+            }
             t1.start(); t2.start()
             t1.join(); t2.join()
+            try { ssl.close() } catch (_: Exception) {}
         }
     }
 
@@ -139,7 +152,7 @@ class LocalSocks5Server(
         return sb.toString()
     }
 
-    private fun copy(inp: InputStream, out: OutputStream) {
+    private fun copy(inp: InputStream, out: OutputStream, onEof: (() -> Unit)? = null) {
         val buf = ByteArray(16384)
         try {
             while (true) {
@@ -150,8 +163,8 @@ class LocalSocks5Server(
             }
         } catch (_: Exception) {
         } finally {
-            try { (out as? java.net.SocketOutputStream)?.close() } catch (_: Exception) {}
             try { out.flush() } catch (_: Exception) {}
+            try { onEof?.invoke() } catch (_: Exception) {}
         }
     }
 }
