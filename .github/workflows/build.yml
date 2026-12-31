@@ -41,22 +41,33 @@ jobs:
             NDK_LIBS_OUT=libs \
             -j$(nproc)
 
-          mkdir -p $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a
-          mkdir -p $GITHUB_WORKSPACE/app/src/main/jniLibs/armeabi-v7a
-          mkdir -p $GITHUB_WORKSPACE/app/src/main/jniLibs/include
+          echo "=== built libs ==="
+          find libs -type f | sort
 
-          cp libs/arm64-v8a/libhev-socks5-tunnel.so $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/
-          cp libs/armeabi-v7a/libhev-socks5-tunnel.so $GITHUB_WORKSPACE/app/src/main/jniLibs/armeabi-v7a/
+          mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/armeabi-v7a"
+          mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/include"
 
-          cp -r src/*.h $GITHUB_WORKSPACE/app/src/main/jniLibs/include/ || true
-          cp -r src/misc/*.h $GITHUB_WORKSPACE/app/src/main/jniLibs/include/ || true
+          cp -v libs/arm64-v8a/libhev-socks5-tunnel.so "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/"
+          cp -v libs/armeabi-v7a/libhev-socks5-tunnel.so "$GITHUB_WORKSPACE/app/src/main/jniLibs/armeabi-v7a/"
+          cp -rv src/*.h "$GITHUB_WORKSPACE/app/src/main/jniLibs/include/" || true
+          cp -rv src/misc/*.h "$GITHUB_WORKSPACE/app/src/main/jniLibs/include/" || true
+
+          echo "=== jniLibs in workspace ==="
+          find "$GITHUB_WORKSPACE/app/src/main/jniLibs" -type f | sort
 
       - name: Build debug APK
         run: gradle assembleDebug
 
       - name: Check APK libs
         run: |
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'lib/|hev' || true
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          echo "=== APK libs ==="
+          unzip -l "$APK" | grep -E 'lib/|hev' || true
+          if ! unzip -l "$APK" | grep -q 'lib/arm64-v8a/libhev-socks5-tunnel.so'; then
+            echo "ERROR: libhev-socks5-tunnel.so not in APK"
+            exit 1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
