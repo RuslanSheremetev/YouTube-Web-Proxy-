@@ -40,12 +40,17 @@ jobs:
             NDK_OUT=obj \
             NDK_LIBS_OUT=libs \
             -j$(nproc)
+
           mkdir -p $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a
           mkdir -p $GITHUB_WORKSPACE/app/src/main/jniLibs/armeabi-v7a
           mkdir -p $GITHUB_WORKSPACE/app/src/main/jniLibs/include
-          cp libs/arm64-v8a/*.so $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/
-          cp libs/armeabi-v7a/*.so $GITHUB_WORKSPACE/app/src/main/jniLibs/armeabi-v7a/
-          cp -r include/* $GITHUB_WORKSPACE/app/src/main/jniLibs/include/
+
+          cp libs/arm64-v8a/libhev-socks5-tunnel.so $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/
+          cp libs/armeabi-v7a/libhev-socks5-tunnel.so $GITHUB_WORKSPACE/app/src/main/jniLibs/armeabi-v7a/
+
+          # заголовки лежат в src/
+          cp -r src/*.h $GITHUB_WORKSPACE/app/src/main/jniLibs/include/ || true
+          cp -r src/misc/*.h $GITHUB_WORKSPACE/app/src/main/jniLibs/include/ || true
 
       - name: Build debug APK
         run: gradle assembleDebug
