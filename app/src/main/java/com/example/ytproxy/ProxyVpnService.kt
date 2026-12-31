@@ -15,8 +15,12 @@ class ProxyVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
-        LogStore.add("Vpn", "service created")
+        try {
+            createNotificationChannel()
+            LogStore.add("Vpn", "service created")
+        } catch (e: Throwable) {
+            LogStore.add("Vpn", "onCreate crash: ${e.javaClass.simpleName}: ${e.message}")
+        }
     }
 
     private fun createNotificationChannel() {
@@ -28,9 +32,13 @@ class ProxyVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         LogStore.add("Vpn", "onStartCommand: ${intent?.action}")
-        when (intent?.action) {
-            "START" -> startVpnSafe()
-            "STOP" -> stopVpn()
+        try {
+            when (intent?.action) {
+                "START" -> startVpnSafe()
+                "STOP" -> stopVpn()
+            }
+        } catch (e: Throwable) {
+            LogStore.add("Vpn", "onStartCommand crash: ${e.javaClass.simpleName}: ${e.message}")
         }
         return START_STICKY
     }

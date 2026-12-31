@@ -75,6 +75,18 @@ class MainActivity : ComponentActivity() {
 fun Screen(connected: Boolean, onToggle: () -> Unit) {
     val ctx = LocalContext.current
     var logs by remember { mutableStateOf(LogStore.snapshot()) }
+    // При запуске показываем файл last.log, если он есть
+    LaunchedEffect(Unit) {
+        val f = java.io.File(ctx.filesDir, "last.log")
+        if (f.exists()) {
+            LogStore.clear()
+            f.readLines().forEach { line ->
+                val m = Regex("\\[(.+?)\\] (.+)").find(line)
+                if (m != null) LogStore.add(m.groupValues[1], m.groupValues[2])
+                else LogStore.add("Log", line)
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
