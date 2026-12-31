@@ -22,6 +22,15 @@ static int g_running = 0;
 static char g_config_path[1024] = {0};
 static int g_tun_fd = -1;
 static char g_native_dir[512] = {0};
+static char g_last_error[1024] = {0};
+
+static void set_error(const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(g_last_error, sizeof(g_last_error), fmt, ap);
+    va_end(ap);
+    LOGE("%s", g_last_error);
+}
 
 static int load_hev(void) {
     if (g_lib) return 0;
@@ -35,13 +44,15 @@ static int load_hev(void) {
     LOGI("dlopen %s", path);
     g_lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!g_lib) {
-        LOGE("dlopen failed: %s", dlerror());
+        const char *e = dlerror();
+        set_error("dlopen(%s) failed: %s", path, e ? e : "unknown");
         return -1;
     }
     g_main = (fn_main_t)dlsym(g_lib, "hev_socks5_tunnel_main");
     g_quit = (fn_quit_t)dlsym(g_lib, "hev_socks5_tunnel_quit");
     if (!g_main || !g_quit) {
-        LOGE("dlsym failed: main=%p quit=%p", g_main, g_quit);
+        const char *e = dlerror();
+        set_error("dlsym failed: main=%p quit=%p err=%s", g_main, g_quit, e ? e : "none");
         return -2;
     }
     return 0;
@@ -81,11 +92,16 @@ Java_com_example_ytproxy_HevBridge_start(JNIEnv *env, jobject thiz,
 
     g_running = 1;
     if (pthread_create(&g_thread, NULL, run_thread, NULL) != 0) {
-        LOGE("pthread_create failed");
+        set_error("pthread_create failed");
         g_running = 0;
         return -3;
     }
     return 0;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_example_ytproxy_HevBridge_lastError(JNIEnv *env, jobject thiz) {
+    return (*env)->NewStringUTF(env, g_last_error);
 }
 
 JNIEXPORT void JNICALL

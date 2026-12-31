@@ -21,6 +21,7 @@ object HevBridge {
     }
 
     external fun setNativeDir(dir: String)
+    external fun lastError(): String
     external fun start(configPath: String, tunFd: Int): Int
     external fun stop()
 
@@ -65,6 +66,10 @@ object HevBridge {
             val cfg = writeConfig(ctx, addr, port)
             val r = start(cfg, fd)
             LogStore.add("Hev", "start($cfg, fd=$fd) -> $r")
+            if (r != 0) {
+                val err = lastError()
+                LogStore.add("Hev", "lastError=$err")
+            }
             r == 0
         } catch (e: Throwable) {
             LogStore.add("Hev", "start failed: ${e.javaClass.simpleName}: ${e.message}")
