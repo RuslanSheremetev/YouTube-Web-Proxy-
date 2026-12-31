@@ -1,12 +1,12 @@
 package com.example.ytproxy
 
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.core.app.NotificationCompat
 
 class ProxyVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
@@ -33,20 +33,12 @@ class ProxyVpnService : VpnService() {
     }
 
     private fun startForegroundSafe() {
-        val n = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, "ytproxy")
-                .setContentTitle("YT Proxy")
-                .setContentText("Connected")
-                .setSmallIcon(android.R.drawable.stat_sys_tunnel)
-                .build()
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-                .setContentTitle("YT Proxy")
-                .setContentText("Connected")
-                .setSmallIcon(android.R.drawable.stat_sys_tunnel)
-                .build()
-        }
+        val n = NotificationCompat.Builder(this, "ytproxy")
+            .setContentTitle("YT Proxy")
+            .setContentText("Connected")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
         startForeground(1, n)
     }
 
