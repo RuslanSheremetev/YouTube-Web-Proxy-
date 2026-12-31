@@ -86,7 +86,7 @@ class ProxyVpnService : VpnService() {
 
         startForegroundSafe()
         socks.start()
-        HevBridge.setFilesDirSafe(filesDir.absolutePath)
+        HevBridge.setDirsSafe(filesDir.absolutePath, applicationInfo.nativeLibraryDir)
         val ok = HevBridge.startSafe("127.0.0.1", 1080, tun!!.fd)
         if (!ok) {
             LogStore.add("Vpn", "hev start failed")

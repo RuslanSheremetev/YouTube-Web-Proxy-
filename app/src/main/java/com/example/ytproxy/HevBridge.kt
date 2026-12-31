@@ -2,8 +2,11 @@ package com.example.ytproxy
 
 object HevBridge {
     private var loaded = false
+    private var tried = false
 
-    init {
+    private fun ensureLoaded() {
+        if (tried) return
+        tried = true
         try {
             System.loadLibrary("hev_jni")
             loaded = true
@@ -13,18 +16,20 @@ object HevBridge {
         }
     }
 
-    external fun setFilesDir(dir: String)
+    external fun setDirs(filesDir: String, nativeDir: String)
     external fun start(socks5Addr: String, socks5Port: Int, tunFd: Int): Int
     external fun stop()
 
-    fun setFilesDirSafe(dir: String) {
+    fun setDirsSafe(filesDir: String, nativeDir: String) {
+        ensureLoaded()
         if (!loaded) return
-        try { setFilesDir(dir) } catch (e: Throwable) {
-            LogStore.add("Hev", "setFilesDir failed: ${e.message}")
+        try { setDirs(filesDir, nativeDir) } catch (e: Throwable) {
+            LogStore.add("Hev", "setDirs failed: ${e.message}")
         }
     }
 
     fun startSafe(addr: String, port: Int, fd: Int): Boolean {
+        ensureLoaded()
         if (!loaded) {
             LogStore.add("Hev", "not loaded, skip start")
             return false
