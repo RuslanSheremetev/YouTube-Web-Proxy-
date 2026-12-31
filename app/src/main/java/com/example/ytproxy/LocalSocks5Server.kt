@@ -56,6 +56,7 @@ class LocalSocks5Server(
 
     private fun handle(client: Socket) {
         client.use { c ->
+            try { c.tcpNoDelay = true } catch (_: Exception) {}
             val ins = c.getInputStream()
             val outs = c.getOutputStream()
 
@@ -91,7 +92,8 @@ class LocalSocks5Server(
 
             // TLS к нашему прокси по IP, с SNI tlsHost, без проверки сертификата (для теста)
             val raw = Socket(tlsIp, tlsPort)
-            raw.soTimeout = 30_000
+            raw.soTimeout = 300_000
+            try { raw.tcpNoDelay = true } catch (_: Exception) {}
             val ctx = trustAllContext()
             val factory = ctx.socketFactory
             val ssl = factory.createSocket(raw, tlsHost, tlsPort, true) as SSLSocket
@@ -138,7 +140,7 @@ class LocalSocks5Server(
     }
 
     private fun copy(inp: InputStream, out: OutputStream) {
-        val buf = ByteArray(8192)
+        val buf = ByteArray(16384)
         try {
             while (true) {
                 val n = inp.read(buf)
@@ -146,6 +148,10 @@ class LocalSocks5Server(
                 out.write(buf, 0, n)
                 out.flush()
             }
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        } finally {
+            try { (out as? java.net.SocketOutputStream)?.close() } catch (_: Exception) {}
+            try { out.flush() } catch (_: Exception) {}
+        }
     }
 }
