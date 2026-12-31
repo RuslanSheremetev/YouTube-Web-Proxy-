@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.22.1)
 project("ytproxy_jni" C)
 
-set(HEV_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/../../../jniLibs/include)
-set(HEV_LIB_DIR ${CMAKE_SOURCE_DIR}/../../../jniLibs/${ANDROID_ABI})
+set(HEV_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/../jniLibs/include)
+set(HEV_LIB_DIR ${CMAKE_SOURCE_DIR}/../jniLibs/${ANDROID_ABI})
 
 add_library(hev_jni SHARED hev_jni.c)
 target_include_directories(hev_jni PRIVATE ${HEV_INCLUDE_DIR})
