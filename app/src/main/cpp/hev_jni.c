@@ -1,6 +1,8 @@
 #include <jni.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include <dlfcn.h>
 #include <pthread.h>
 #include <android/log.h>
@@ -23,14 +25,18 @@ static fn_stop_t g_stop = NULL;
 static int g_inited = 0;
 static int g_running = 0;
 static pthread_t g_thread;
+static char g_files_dir[512] = {0};
 
 static int load_hev(void) {
     if (g_lib) return 0;
+
+    // 1) обычное имя (система найдёт в libs APK)
     g_lib = dlopen("libhev-socks5-tunnel.so", RTLD_NOW | RTLD_LOCAL);
     if (!g_lib) {
-        LOGE("dlopen failed: %s", dlerror());
+        LOGE("dlopen(name) failed: %s", dlerror());
         return -1;
     }
+
     g_init = (fn_init_t)dlsym(g_lib, "hev_socks5_tunnel_init");
     g_fini = (fn_fini_t)dlsym(g_lib, "hev_socks5_tunnel_fini");
     g_run  = (fn_run_t) dlsym(g_lib, "hev_socks5_tunnel_run");
@@ -50,19 +56,33 @@ static void *run_thread(void *arg) {
     return NULL;
 }
 
+JNIEXPORT void JNICALL
+Java_com_example_ytproxy_HevBridge_setFilesDir(JNIEnv *env, jobject thiz, jstring dir) {
+    const char *d = (*env)->GetStringUTFChars(env, dir, NULL);
+    strncpy(g_files_dir, d, sizeof(g_files_dir) - 1);
+    (*env)->ReleaseStringUTFChars(env, dir, d);
+    LOGI("filesDir=%s", g_files_dir);
+}
+
 JNIEXPORT jint JNICALL
 Java_com_example_ytproxy_HevBridge_start(JNIEnv *env, jobject thiz,
                                          jstring socks5_addr, jint socks5_port, jint tun_fd) {
     const char *addr = (*env)->GetStringUTFChars(env, socks5_addr, NULL);
-    LOGI("start: addr=%s port=%d fd=%d", addr, socks5_port, tun_fd);
+    LOGI("start: addr=%s port=%d fd=%d dir=%s", addr, socks5_port, tun_fd, g_files_dir);
 
     if (load_hev() != 0) {
         (*env)->ReleaseStringUTFChars(env, socks5_addr, addr);
         return -1;
     }
 
-    // Конфиг hev: путь по умолчанию — ./hev-socks5-tunnel.conf
-    const char *conf_path = "/data/local/tmp/hev-socks5-tunnel.conf";
+    // Конфиг пишем в filesDir (доступно приложению)
+    char conf_path[600];
+    if (g_files_dir[0]) {
+        snprintf(conf_path, sizeof(conf_path), "%s/hev-socks5-tunnel.conf", g_files_dir);
+    } else {
+        snprintf(conf_path, sizeof(conf_path), "/data/local/tmp/hev-socks5-tunnel.conf");
+    }
+
     FILE *f = fopen(conf_path, "w");
     if (!f) {
         LOGE("open %s failed", conf_path);
@@ -77,6 +97,14 @@ Java_com_example_ytproxy_HevBridge_start(JNIEnv *env, jobject thiz,
         "  address: %s\n",
         socks5_port, addr);
     fclose(f);
+    LOGI("wrote config %s", conf_path);
+
+    // Переходим в каталог конфига, чтобы hev нашёл ./hev-socks5-tunnel.conf
+    if (g_files_dir[0]) {
+        if (chdir(g_files_dir) != 0) {
+            LOGE("chdir %s failed", g_files_dir);
+        }
+    }
 
     int r = g_init(tun_fd);
     if (r < 0) {

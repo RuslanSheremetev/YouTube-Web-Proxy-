@@ -5,12 +5,6 @@ object HevBridge {
 
     init {
         try {
-            System.loadLibrary("hev-socks5-tunnel")
-            LogStore.add("Hev", "hev-socks5-tunnel loaded")
-        } catch (e: Throwable) {
-            LogStore.add("Hev", "hev-socks5-tunnel load failed: ${e.javaClass.simpleName}: ${e.message}")
-        }
-        try {
             System.loadLibrary("hev_jni")
             loaded = true
             LogStore.add("Hev", "hev_jni loaded")
@@ -19,8 +13,16 @@ object HevBridge {
         }
     }
 
+    external fun setFilesDir(dir: String)
     external fun start(socks5Addr: String, socks5Port: Int, tunFd: Int): Int
     external fun stop()
+
+    fun setFilesDirSafe(dir: String) {
+        if (!loaded) return
+        try { setFilesDir(dir) } catch (e: Throwable) {
+            LogStore.add("Hev", "setFilesDir failed: ${e.message}")
+        }
+    }
 
     fun startSafe(addr: String, port: Int, fd: Int): Boolean {
         if (!loaded) {
