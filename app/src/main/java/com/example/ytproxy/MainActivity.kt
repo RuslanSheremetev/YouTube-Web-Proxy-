@@ -184,10 +184,10 @@ private fun testSocks5() {
             val host = "www.youtube.com"
             val hb = host.toByteArray()
             val req = ByteArray(4 + 1 + hb.size + 2)
-            req[0] = 5; req[1] = 1; req[2] = 0; req[3] = 3
+            req[0] = 5.toByte(); req[1] = 1.toByte(); req[2] = 0.toByte(); req[3] = 3.toByte()
             req[4] = hb.size.toByte()
             System.arraycopy(hb, 0, req, 5, hb.size)
-            req[5 + hb.size] = 0x01; req[6 + hb.size] = 0xBB // 443
+            req[5 + hb.size] = 0x01.toByte(); req[6 + hb.size] = 0xBB.toByte() // 443
             out.write(req); out.flush()
 
             val hdr = ByteArray(4); val n2 = ins.read(hdr)
