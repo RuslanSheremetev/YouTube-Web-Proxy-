@@ -15,6 +15,7 @@ class ProxyVpnService : VpnService() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        LogStore.add("Vpn", "service created")
     }
 
     private fun createNotificationChannel() {
@@ -25,8 +26,9 @@ class ProxyVpnService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        LogStore.add("Vpn", "onStartCommand: ${intent?.action}")
         when (intent?.action) {
-            "START" -> startVpn()
+            "START" -> startVpnSafe()
             "STOP" -> stopVpn()
         }
         return START_STICKY
@@ -40,6 +42,14 @@ class ProxyVpnService : VpnService() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
         startForeground(1, n)
+    }
+
+    private fun startVpnSafe() {
+        try {
+            startVpn()
+        } catch (e: Throwable) {
+            LogStore.add("Vpn", "startVpn crash: ${e.javaClass.simpleName}: ${e.message}")
+        }
     }
 
     private fun startVpn() {
@@ -59,6 +69,7 @@ class ProxyVpnService : VpnService() {
             stopSelf()
             return
         }
+        LogStore.add("Vpn", "TUN established fd=${tun!!.fd}")
 
         startForegroundSafe()
         socks.start()
@@ -73,9 +84,9 @@ class ProxyVpnService : VpnService() {
 
     private fun stopVpn() {
         LogStore.add("Vpn", "stopVpn")
-        HevBridge.stopSafe()
-        socks.stop()
-        tun?.close()
+        try { HevBridge.stopSafe() } catch (_: Throwable) {}
+        try { socks.stop() } catch (_: Throwable) {}
+        try { tun?.close() } catch (_: Throwable) {}
         tun = null
         stopForeground(true)
         stopSelf()
