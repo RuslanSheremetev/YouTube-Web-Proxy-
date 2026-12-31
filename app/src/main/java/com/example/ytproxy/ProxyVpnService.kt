@@ -67,13 +67,23 @@ class ProxyVpnService : VpnService() {
         if (tun != null) return
         LogStore.add("Vpn", "startVpn")
 
+        val allowedApps = getSharedPreferences("ytproxy", MODE_PRIVATE)
+            .getStringSet("allowed_apps", emptySet()) ?: emptySet()
+        
         val builder = Builder()
             .setSession("YT Proxy")
             .addAddress("10.0.0.2", 32)
-            .addRoute("0.0.0.0", 0)
             .addDnsServer("8.8.8.8")
             .setMtu(1500)
             .addDisallowedApplication(packageName)
+        
+        if (allowedApps.isEmpty()) {
+            builder.addRoute("0.0.0.0", 0)
+        } else {
+            allowedApps.forEach { pkg ->
+                try { builder.addAllowedApplication(pkg) } catch (_: Exception) {}
+            }
+        }
 
         tun = builder.establish()
         if (tun == null) {

@@ -17,6 +17,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -81,6 +85,10 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
     var logs by remember { mutableStateOf(LogStore.snapshot()) }
     val prefs = ctx.getSharedPreferences("ytproxy", Context.MODE_PRIVATE)
     var token by remember { mutableStateOf(prefs.getString("proxy_token", "") ?: "") }
+    var showMenu by remember { mutableStateOf(false) }
+    var showAppSelector by remember { mutableStateOf(false) }
+    val pm = ctx.packageManager
+    var selectedApps by remember { mutableStateOf(prefs.getStringSet("allowed_apps", emptySet()) ?: emptySet()) }
     // При запуске показываем файл last.log, если он есть
     LaunchedEffect(Unit) {
         val f = java.io.File(ctx.filesDir, "last.log")
@@ -101,14 +109,15 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(24.dp))
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.height(24.dp))
 
         OutlinedTextField(
             value = token,
@@ -174,23 +183,89 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
 
         Spacer(Modifier.height(12.dp))
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF1A1A1A))
-                .padding(8.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            logs.forEach { line ->
-                Text(
-                    text = line,
-                    color = Color(0xFFBDBDBD),
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF1A1A1A))
+                    .padding(8.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                logs.forEach { line ->
+                    Text(
+                        text = line,
+                        color = Color(0xFFBDBDBD),
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+        }
+        
+        // Меню три точки
+        Box(modifier = Modifier.align(Alignment.TopEnd)) {
+            IconButton(onClick = { showMenu = true }) {
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Default.MoreVert,
+                    contentDescription = "Menu",
+                    tint = Color.White
+                )
+            }
+            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Select Apps") },
+                    onClick = {
+                        showMenu = false
+                        showAppSelector = true
+                    }
                 )
             }
         }
+    }
+    
+    // Диалог выбора приложений
+    if (showAppSelector) {
+        AlertDialog(
+            onDismissRequest = { showAppSelector = false },
+            title = { Text("Select Apps to Proxy") },
+            text = {
+                val apps = pm.getInstalledApplications(0)
+                    .filter { it.packageName != ctx.packageName }
+                    .sortedBy { pm.getApplicationLabel(it).toString().lowercase() }
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    apps.forEach { app ->
+                        val label = pm.getApplicationLabel(app).toString()
+                        val pkg = app.packageName
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val newSet = selectedApps.toMutableSet()
+                                    if (pkg in newSet) newSet.remove(pkg) else newSet.add(pkg)
+                                    selectedApps = newSet
+                                    prefs.edit().putStringSet("allowed_apps", newSet).apply()
+                                }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = pkg in selectedApps,
+                                onCheckedChange = null
+                            )
+                            Column(modifier = Modifier.padding(start = 8.dp)) {
+                                Text(label, color = Color.White)
+                                Text(pkg, color = Color.Gray, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showAppSelector = false }) {
+                    Text("OK (${selectedApps.size})")
+                }
+            }
+        )
     }
 }
