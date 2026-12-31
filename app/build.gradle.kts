@@ -35,6 +35,8 @@ android {
         jvmTarget = "17"
     }
 
+    sourceSets["main"].jniLibs.srcDirs("src/main/jniLibs")
+
     buildFeatures {
         compose = true
     }

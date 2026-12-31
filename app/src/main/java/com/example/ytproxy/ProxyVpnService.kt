@@ -58,9 +58,7 @@ class ProxyVpnService : VpnService() {
     }
 
     private fun startVpnSafe() {
-        try {
-            startVpn()
-        } catch (e: Throwable) {
+        try { startVpn() } catch (e: Throwable) {
             LogStore.add("Vpn", "startVpn crash: ${e.javaClass.simpleName}: ${e.message}")
         }
     }
@@ -86,7 +84,11 @@ class ProxyVpnService : VpnService() {
 
         startForegroundSafe()
         socks.start()
-        HevBridge.setDirsSafe(filesDir.absolutePath, applicationInfo.nativeLibraryDir)
+
+        val ndir = applicationInfo.nativeLibraryDir
+        LogStore.add("Vpn", "nativeLibraryDir=$ndir")
+        HevBridge.setDirsSafe(filesDir.absolutePath, ndir)
+
         val ok = HevBridge.startSafe("127.0.0.1", 1080, tun!!.fd)
         if (!ok) {
             LogStore.add("Vpn", "hev start failed")

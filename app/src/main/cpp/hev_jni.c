@@ -83,7 +83,7 @@ Java_com_example_ytproxy_HevBridge_start(JNIEnv *env, jobject thiz,
     int lr = load_hev();
     if (lr != 0) {
         (*env)->ReleaseStringUTFChars(env, socks5_addr, addr);
-        return lr; // -1 dlopen, -2 dlsym
+        return lr;
     }
 
     char conf_path[600];
@@ -109,15 +109,13 @@ Java_com_example_ytproxy_HevBridge_start(JNIEnv *env, jobject thiz,
     fclose(f);
     LOGI("wrote config %s", conf_path);
 
-    if (g_files_dir[0]) {
-        chdir(g_files_dir);
-    }
+    if (g_files_dir[0]) chdir(g_files_dir);
 
     int r = g_init(tun_fd);
     if (r < 0) {
         LOGE("init failed: %d", r);
         (*env)->ReleaseStringUTFChars(env, socks5_addr, addr);
-        return -100 + r; // -100 + отрицательный код init
+        return -100 + r;
     }
     g_inited = 1;
 

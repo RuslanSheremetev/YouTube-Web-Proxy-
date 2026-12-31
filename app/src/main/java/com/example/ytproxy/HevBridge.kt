@@ -1,8 +1,11 @@
 package com.example.ytproxy
 
+import java.io.File
+
 object HevBridge {
     private var loaded = false
     private var tried = false
+    private var nativeDir: String = ""
 
     private fun ensureLoaded() {
         if (tried) return
@@ -11,6 +14,10 @@ object HevBridge {
             System.loadLibrary("hev_jni")
             loaded = true
             LogStore.add("Hev", "hev_jni loaded")
+            if (nativeDir.isNotEmpty()) {
+                val f = File(nativeDir, "libhev-socks5-tunnel.so")
+                LogStore.add("Hev", "nativeLib exists=${f.exists()} path=${f.absolutePath}")
+            }
         } catch (e: Throwable) {
             LogStore.add("Hev", "hev_jni load failed: ${e.javaClass.simpleName}: ${e.message}")
         }
@@ -20,10 +27,13 @@ object HevBridge {
     external fun start(socks5Addr: String, socks5Port: Int, tunFd: Int): Int
     external fun stop()
 
-    fun setDirsSafe(filesDir: String, nativeDir: String) {
+    fun setNativeDir(dir: String) { nativeDir = dir }
+
+    fun setDirsSafe(filesDir: String, ndir: String) {
+        nativeDir = ndir
         ensureLoaded()
         if (!loaded) return
-        try { setDirs(filesDir, nativeDir) } catch (e: Throwable) {
+        try { setDirs(filesDir, ndir) } catch (e: Throwable) {
             LogStore.add("Hev", "setDirs failed: ${e.message}")
         }
     }
