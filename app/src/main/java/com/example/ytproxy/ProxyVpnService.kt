@@ -87,7 +87,6 @@ class ProxyVpnService : VpnService() {
 
         val ndir = applicationInfo.nativeLibraryDir
         LogStore.add("Vpn", "nativeLibraryDir=$ndir")
-        HevBridge.setDirsSafe(filesDir.absolutePath, ndir)
 
         val ok = HevBridge.startSafe(this, "127.0.0.1", 1080, tun!!.fd)
         if (!ok) {
