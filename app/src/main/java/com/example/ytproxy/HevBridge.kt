@@ -5,11 +5,17 @@ object HevBridge {
 
     init {
         try {
+            System.loadLibrary("hev-socks5-tunnel")
+            LogStore.add("Hev", "hev-socks5-tunnel loaded")
+        } catch (e: Throwable) {
+            LogStore.add("Hev", "hev-socks5-tunnel load failed: ${e.javaClass.simpleName}: ${e.message}")
+        }
+        try {
             System.loadLibrary("hev_jni")
             loaded = true
-            LogStore.add("Hev", "libs loaded")
+            LogStore.add("Hev", "hev_jni loaded")
         } catch (e: Throwable) {
-            LogStore.add("Hev", "load failed: ${e.javaClass.simpleName}: ${e.message}")
+            LogStore.add("Hev", "hev_jni load failed: ${e.javaClass.simpleName}: ${e.message}")
         }
     }
 
