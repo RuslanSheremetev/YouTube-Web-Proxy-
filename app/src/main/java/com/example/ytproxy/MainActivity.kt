@@ -154,7 +154,11 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             onTokenChange = { token = it },
             onSave = { prefs.edit().putString("proxy_token", token.trim()).apply() },
             onClear = { token = ""; prefs.edit().remove("proxy_token").apply() },
-            onBack = { screen = "main" }
+            onBack = { screen = "main" },
+            mieruCfg = mieruCfg,
+            onMieruChange = { mieruCfg = it },
+            onSaveMieru = { prefs.edit().putString("mieru_config", mieruCfg.trim()).apply() },
+            onClearMieru = { mieruCfg = ""; prefs.edit().remove("mieru_config").apply() }
         )
     } else if (sc == "proxy") {
         ProxyScreen(
@@ -165,8 +169,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             onSave = {
                 prefs.edit().putString("proxy_host", proxyHost.trim())
                     .putString("proxy_port", proxyPort.trim())
-                    .putString("transport", transport)
-                    .putString("mieru_config", mieruCfg.trim()).apply()
+                    .putString("transport", transport).apply()
             },
             onClear = {
                 proxyHost = ""; proxyPort = ""
@@ -175,9 +178,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             onBack = { screen = "main" },
             onApps = { showAppSelector = true },
             transport = transport,
-            mieruCfg = mieruCfg,
-            onTransportChange = { transport = it },
-            onMieruChange = { mieruCfg = it }
+            onTransportChange = { transport = it }
         )
     } else if (sc == "journal") {
         JournalScreen(
@@ -321,7 +322,11 @@ fun TokenScreen(
     onTokenChange: (String) -> Unit,
     onSave: () -> Unit,
     onClear: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    mieruCfg: String,
+    onMieruChange: (String) -> Unit,
+    onSaveMieru: () -> Unit,
+    onClearMieru: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Row(
@@ -344,7 +349,7 @@ fun TokenScreen(
         }
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF141418)))
         Column(
-            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -388,6 +393,53 @@ fun TokenScreen(
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF1D1D23))
                         .clickable { onClear() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(text = "Mieru ссылка / конфиг", color = Color(0xFF8B8B93), fontSize = 11.sp)
+                BasicTextField(
+                    value = mieruCfg,
+                    onValueChange = onMieruChange,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    cursorBrush = SolidColor(Color(0xFF6D5DFC)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 96.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF111114))
+                        .border(1.dp, Color(0xFF26262C), RoundedCornerShape(12.dp))
+                        .padding(13.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF6D5DFC))
+                        .clickable { onSaveMieru() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Сохранить", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1D1D23))
+                        .clickable { onClearMieru() }
                         .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -578,9 +630,7 @@ fun ProxyScreen(
     onBack: () -> Unit,
     onApps: () -> Unit,
     transport: String,
-    mieruCfg: String,
-    onTransportChange: (String) -> Unit,
-    onMieruChange: (String) -> Unit
+    onTransportChange: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Row(
@@ -663,6 +713,9 @@ fun ProxyScreen(
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color(0xFF1D1D23))
                     .clickable { onApps() }
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) { Text("Приложения", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Транспорт", color = Color(0xFF8B8B93), fontSize = 11.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -684,24 +737,6 @@ fun ProxyScreen(
                     ) { Text("Mieru", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Mieru ссылка / конфиг", color = Color(0xFF8B8B93), fontSize = 11.sp)
-                BasicTextField(
-                    value = mieruCfg,
-                    onValueChange = onMieruChange,
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        color = Color.White, fontSize = 12.sp, fontFamily = FontFamily.Monospace),
-                    cursorBrush = SolidColor(Color(0xFF6D5DFC)),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF111114))
-                        .border(1.dp, Color(0xFF26262C), RoundedCornerShape(12.dp))
-                        .padding(13.dp)
-                )
-            }
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) { Text("Приложения", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
