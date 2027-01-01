@@ -59,15 +59,27 @@ object VlessBridge {
         }
         var link = t
         if (link.startsWith("vless://")) link = link.substring(8)
+        val frag = link.substringAfter('#', "")
         link = link.substringBefore('#')
-        val u = URI("vless://" + link)
-        val uuid = u.userInfo ?: throw IllegalArgumentException("no uuid in link")
-        val host = u.host ?: throw IllegalArgumentException("no host in link")
-        val port = if (u.port > 0) u.port else 443
-        val q = (u.rawQuery ?: "").split("&").mapNotNull {
+        val at = link.indexOf('@')
+        if (at < 0) { LogStore.add("Vless", "no @ in link"); throw IllegalArgumentException("no @ in link") }
+        var uuid = link.substring(0, at).trim()
+        if (uuid.isEmpty()) uuid = URLDecoder.decode(frag, "UTF-8").trim()
+        val rest = link.substring(at + 1)
+        val qm = rest.indexOf('?')
+        val hostport = if (qm >= 0) rest.substring(0, qm) else rest
+        val queryStr = if (qm >= 0) rest.substring(qm + 1) else ""
+        val colon = hostport.lastIndexOf(':')
+        val host = if (colon > 0) hostport.substring(0, colon) else hostport
+        val port = if (colon > 0) hostport.substring(colon + 1).toIntOrNull() ?: 443 else 443
+        val q = queryStr.split("&").mapNotNull {
             val kv = it.split("=", limit = 2)
             if (kv.size == 2) kv[0] to URLDecoder.decode(kv[1], "UTF-8") else null
         }.toMap()
+        if (uuid.isEmpty() || !uuid.matches(Regex("[0-9a-fA-F-]{36}"))) {
+            LogStore.add("Vless", "BAD UUID=[" + uuid + "] input=" + t.take(60))
+            throw IllegalArgumentException("invalid UUID")
+        }
         val type = q["type"] ?: "xhttp"
         val security = q["security"] ?: "reality"
         val sni = q["sni"] ?: host
@@ -92,6 +104,11 @@ object VlessBridge {
                 .put("publicKey", pbk).put("shortId", sid)
             if (spx.isNotEmpty()) reality.put("spiderX", spx)
             stream.put("realitySettings", reality)
+        } else if (security == "tls") {
+            val alpnArr = JSONArray()
+            (q["alpn"] ?: "h2").split(",").forEach { a -> alpnArr.put(a.trim()) }
+            stream.put("tlsSettings", JSONObject()
+                .put("serverName", sni).put("fingerprint", fp).put("alpn", alpnArr))
         }
         if (type == "xhttp") {
             stream.put("xhttpSettings", JSONObject()
