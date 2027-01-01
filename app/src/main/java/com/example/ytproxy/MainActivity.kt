@@ -489,7 +489,7 @@ fun DesignMenu(
                     scaleX = scale; scaleY = scale; this.alpha = alpha
                     transformOrigin = TransformOrigin(1f, 0f)
                 }
-                .widthIn(min = 200.dp)
+                .width(220.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(Color(0xFF141418))
                 .border(1.dp, Color(0xFF26262C), RoundedCornerShape(14.dp))
