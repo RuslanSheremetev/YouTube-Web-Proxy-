@@ -18,20 +18,31 @@ object MieruBridge {
 
     // IP-литерал -> без DNS; иначе DoH 1.1.1.1; иначе системный DNS
     private fun resolveHost(host: String): String {
-        if (host.matches(Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}"))) return host
-        try {
-            val c = java.net.URL("https://1.1.1.1/dns-query?name=" + host + "&type=A")
-                .openConnection() as javax.net.ssl.HttpsURLConnection
-            c.setRequestProperty("Accept", "application/dns-json")
-            c.connectTimeout = 4000
-            c.readTimeout = 4000
-            val ans = JSONObject(c.inputStream.bufferedReader().readText()).optJSONArray("Answer")
-            if (ans != null) for (i in 0 until ans.length()) {
-                val e = ans.getJSONObject(i)
-                if (e.optInt("type") == 1) return e.getString("data")
-            }
-        } catch (_: Exception) { }
+        if (host.matches(Regex("[0-9]{1,3}(\.[0-9]{1,3}){3}"))) return host
+        for (doh in listOf(
+            "https://1.1.1.1/dns-query",
+            "https://8.8.8.8/dns-query",
+            "https://dns.google/resolve"
+        )) {
+            try {
+                val c = java.net.URL(doh + "?name=" + host + "&type=A")
+                    .openConnection() as javax.net.ssl.HttpsURLConnection
+                c.setRequestProperty("Accept", "application/dns-json")
+                c.connectTimeout = 3000
+                c.readTimeout = 3000
+                val ans = JSONObject(c.inputStream.bufferedReader().readText()).optJSONArray("Answer")
+                if (ans != null) for (i in 0 until ans.length()) {
+                    val e = ans.getJSONObject(i)
+                    if (e.optInt("type") == 1) {
+                        val ip = e.getString("data")
+                        LogStore.add("Mieru", "dns: " + host + " -> " + ip)
+                        return ip
+                    }
+                }
+            } catch (_: Exception) { }
+        }
         try { return InetAddress.getByName(host).hostAddress ?: host } catch (_: Exception) { }
+        LogStore.add("Mieru", "dns: all failed for " + host)
         return host
     }
 
