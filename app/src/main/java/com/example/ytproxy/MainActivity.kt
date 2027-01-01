@@ -22,14 +22,13 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -117,7 +117,15 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
         }
     }
 
-    if (screen == "journal") {
+    if (screen == "token") {
+        TokenScreen(
+            token = token,
+            onTokenChange = { token = it },
+            onSave = { prefs.edit().putString("proxy_token", token.trim()).apply() },
+            onClear = { token = ""; prefs.edit().remove("proxy_token").apply() },
+            onBack = { screen = "main" }
+        )
+    } else if (screen == "journal") {
         JournalScreen(
             logs = logs,
             onBack = { screen = "main" },
@@ -136,36 +144,9 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(24.dp))
 
-        OutlinedTextField(
-            value = token,
-            onValueChange = { token = it },
-            label = { Text("Proxy Token") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                cursorColor = Color.White,
-                focusedBorderColor = Color.Cyan,
-                unfocusedBorderColor = Color(0xFF555555),
-                focusedLabelColor = Color.Cyan,
-                unfocusedLabelColor = Color(0xFF888888)
-            )
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = {
-                prefs.edit().putString("proxy_token", token.trim()).apply()
-            }) { Text("Save Token") }
-            Button(onClick = {
-                token = ""
-                prefs.edit().remove("proxy_token").apply()
-            }) { Text("Clear") }
-        }
+                Spacer(Modifier.height(24.dp))
 
-        Spacer(Modifier.height(24.dp))
 
         Box(
             modifier = Modifier
@@ -206,6 +187,10 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
                 DropdownMenuItem(
                     text = { Text("Журнал") },
                     onClick = { showMenu = false; screen = "journal" }
+                )
+                DropdownMenuItem(
+                    text = { Text("Токен") },
+                    onClick = { showMenu = false; screen = "token" }
                 )
                 DropdownMenuItem(
                     text = { Text("Select Apps") },
@@ -325,6 +310,90 @@ fun JournalScreen(
                     fontFamily = FontFamily.Monospace,
                     lineHeight = 17.sp
                 )
+            }
+        }
+    }
+}
+
+// ===== ТОКЕН: sub-header + form-body (field/actions) по дизайну =====
+@Composable
+fun TokenScreen(
+    token: String,
+    onTokenChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onClear: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Назад", tint = Color(0xFFCFCFD6))
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = "Токен",
+                color = Color(0xFFE6E6EB),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF141418)))
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(text = "Proxy Token", color = Color(0xFF8B8B93), fontSize = 11.sp)
+                BasicTextField(
+                    value = token,
+                    onValueChange = onTokenChange,
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    cursorBrush = SolidColor(Color(0xFF6D5DFC)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF111114))
+                        .border(1.dp, Color(0xFF26262C), RoundedCornerShape(12.dp))
+                        .padding(13.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF6D5DFC))
+                        .clickable { onSave() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Сохранить", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1D1D23))
+                        .clickable { onClear() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
