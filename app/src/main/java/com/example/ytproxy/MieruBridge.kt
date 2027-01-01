@@ -18,7 +18,7 @@ object MieruBridge {
 
     // IP-литерал -> без DNS; иначе DoH 1.1.1.1; иначе системный DNS
     private fun resolveHost(host: String): String {
-        if (host.matches(Regex("[0-9]{1,3}(\.[0-9]{1,3}){3}"))) return host
+        if (host.matches(Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}"))) return host
         for (doh in listOf(
             "https://1.1.1.1/dns-query",
             "https://8.8.8.8/dns-query",
