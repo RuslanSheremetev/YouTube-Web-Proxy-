@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -480,7 +481,7 @@ fun DesignMenu(
         alignment = Alignment.TopEnd,
         offset = IntOffset(ox, oy),
         onDismissRequest = onDismiss,
-        focusable = true
+        properties = PopupProperties(focusable = true)
     ) {
         Column(
             modifier = Modifier
