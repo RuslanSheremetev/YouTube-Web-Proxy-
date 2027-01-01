@@ -97,7 +97,16 @@ class ProxyVpnService : VpnService() {
         LogStore.add("Vpn", "TUN established fd=${tun!!.fd}")
 
         startForegroundSafe()
-        socks.start()
+        val trPrefs = getSharedPreferences("ytproxy", MODE_PRIVATE)
+        val transport = trPrefs.getString("transport", "tls") ?: "tls"
+        if (transport == "mieru") {
+            try { socks.stop() } catch (_: Exception) {}
+            MieruBridge.stop(this)
+            MieruBridge.start(this, trPrefs.getString("mieru_config", "") ?: "")
+        } else {
+            MieruBridge.stop(this)
+            socks.start()
+        }
 
         val ndir = applicationInfo.nativeLibraryDir
         LogStore.add("Vpn", "nativeLibraryDir=$ndir")

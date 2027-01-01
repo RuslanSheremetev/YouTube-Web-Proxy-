@@ -116,6 +116,8 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
     var screen by remember { mutableStateOf("main") }
     var proxyHost by remember { mutableStateOf(prefs.getString("proxy_host", "non.sheremetev.fun") ?: "non.sheremetev.fun") }
     var proxyPort by remember { mutableStateOf(prefs.getString("proxy_port", "443") ?: "443") }
+    var transport by remember { mutableStateOf(prefs.getString("transport", "tls") ?: "tls") }
+    var mieruCfg by remember { mutableStateOf(prefs.getString("mieru_config", "") ?: "") }
     val pm = ctx.packageManager
     var selectedApps by remember { mutableStateOf(prefs.getStringSet("allowed_apps", emptySet()) ?: emptySet()) }
     // При запуске показываем файл last.log, если он есть
@@ -162,14 +164,20 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             onPortChange = { proxyPort = it },
             onSave = {
                 prefs.edit().putString("proxy_host", proxyHost.trim())
-                    .putString("proxy_port", proxyPort.trim()).apply()
+                    .putString("proxy_port", proxyPort.trim())
+                    .putString("transport", transport)
+                    .putString("mieru_config", mieruCfg.trim()).apply()
             },
             onClear = {
                 proxyHost = ""; proxyPort = ""
                 prefs.edit().remove("proxy_host").remove("proxy_port").apply()
             },
             onBack = { screen = "main" },
-            onApps = { showAppSelector = true }
+            onApps = { showAppSelector = true },
+            transport = transport,
+            mieruCfg = mieruCfg,
+            onTransportChange = { transport = it },
+            onMieruChange = { mieruCfg = it }
         )
     } else if (sc == "journal") {
         JournalScreen(
@@ -568,7 +576,11 @@ fun ProxyScreen(
     onSave: () -> Unit,
     onClear: () -> Unit,
     onBack: () -> Unit,
-    onApps: () -> Unit
+    onApps: () -> Unit,
+    transport: String,
+    mieruCfg: String,
+    onTransportChange: (String) -> Unit,
+    onMieruChange: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Row(
@@ -651,6 +663,42 @@ fun ProxyScreen(
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color(0xFF1D1D23))
                     .clickable { onApps() }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Транспорт", color = Color(0xFF8B8B93), fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier.weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (transport == "tls") Color(0xFF6D5DFC) else Color(0xFF1D1D23))
+                            .clickable { onTransportChange("tls") }
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text("Текущий TLS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                    Box(
+                        modifier = Modifier.weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (transport == "mieru") Color(0xFF6D5DFC) else Color(0xFF1D1D23))
+                            .clickable { onTransportChange("mieru") }
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text("Mieru", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Mieru ссылка / конфиг", color = Color(0xFF8B8B93), fontSize = 11.sp)
+                BasicTextField(
+                    value = mieruCfg,
+                    onValueChange = onMieruChange,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Color.White, fontSize = 12.sp, fontFamily = FontFamily.Monospace),
+                    cursorBrush = SolidColor(Color(0xFF6D5DFC)),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF111114))
+                        .border(1.dp, Color(0xFF26262C), RoundedCornerShape(12.dp))
+                        .padding(13.dp)
+                )
+            }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) { Text("Приложения", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
