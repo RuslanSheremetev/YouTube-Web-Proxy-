@@ -76,12 +76,17 @@ class ProxyVpnService : VpnService() {
             .addDnsServer("8.8.8.8")
             .setMtu(1500)
 
+        // Маршрут всегда: пустой список = проксировать ВСЁ
+        builder.addRoute("0.0.0.0", 0)
         if (allowedApps.isNotEmpty()) {
-            builder.addRoute("0.0.0.0", 0)
             allowedApps.forEach { pkg ->
                 try { builder.addAllowedApplication(pkg) } catch (_: Exception) {}
             }
+        } else {
+            // Весь трафик, кроме самого приложения (иначе петля upstream-сокета)
+            try { builder.addDisallowedApplication(packageName) } catch (_: Exception) {}
         }
+        LogStore.add("Vpn", if (allowedApps.isEmpty()) "mode=ALL" else "mode=per-app(${allowedApps.size})")
 
         tun = builder.establish()
         if (tun == null) {
