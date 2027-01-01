@@ -82,9 +82,19 @@ class MainActivity : ComponentActivity() {
                     } else {
                         stopVpn()
                     }
+                },
+                onSelectTransport = { t ->
+                    getSharedPreferences("ytproxy", MODE_PRIVATE)
+                        .edit().putString("transport", t).apply()
+                    if (vpnConnected) restartVpn()
                 }
             )
         }
+    }
+
+    private fun restartVpn() {
+        stopVpn()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ startVpn() }, 600)
     }
 
     private fun startVpn() {
@@ -107,7 +117,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Screen(connected: Boolean, onToggle: () -> Unit) {
+fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String) -> Unit) {
     val ctx = LocalContext.current
     var logs by remember { mutableStateOf(LogStore.snapshot()) }
     val prefs = ctx.getSharedPreferences("ytproxy", Context.MODE_PRIVATE)
@@ -118,6 +128,13 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
     var proxyPort by remember { mutableStateOf(prefs.getString("proxy_port", "443") ?: "443") }
     var transport by remember { mutableStateOf(prefs.getString("transport", "tls") ?: "tls") }
     var mieruCfg by remember { mutableStateOf(prefs.getString("mieru_config", "") ?: "") }
+    val mieruHost = remember(mieruCfg) {
+        val t = mieruCfg.trim()
+        val at = t.lastIndexOf('@')
+        if (t.startsWith("mierus://") && at > 0)
+            t.substring(at + 1).substringBefore(':').substringBefore('?').substringBefore('/')
+        else ""
+    }
     val pm = ctx.packageManager
     var selectedApps by remember { mutableStateOf(prefs.getStringSet("allowed_apps", emptySet()) ?: emptySet()) }
     // При запуске показываем файл last.log, если он есть
@@ -168,8 +185,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             onPortChange = { proxyPort = it },
             onSave = {
                 prefs.edit().putString("proxy_host", proxyHost.trim())
-                    .putString("proxy_port", proxyPort.trim())
-                    .putString("transport", transport).apply()
+                    .putString("proxy_port", proxyPort.trim()).apply()
             },
             onClear = {
                 proxyHost = ""; proxyPort = ""
@@ -177,8 +193,6 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             },
             onBack = { screen = "main" },
             onApps = { showAppSelector = true },
-            transport = transport,
-            onTransportChange = { transport = it }
         )
     } else if (sc == "journal") {
         JournalScreen(
@@ -197,7 +211,10 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             onToggle = onToggle,
             onJournal = { screen = "journal" },
             onProxy = { screen = "proxy" },
-            onToken = { screen = "token" }
+            onToken = { screen = "token" },
+            transport = transport,
+            mieruHost = mieruHost,
+            onSelectTransport = { transport = it; onSelectTransport(it) }
         )
     }
     
@@ -457,7 +474,10 @@ fun MainScreen(
     onToggle: () -> Unit,
     onJournal: () -> Unit,
     onProxy: () -> Unit,
-    onToken: () -> Unit
+    onToken: () -> Unit,
+    transport: String,
+    mieruHost: String,
+    onSelectTransport: (String) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -492,19 +512,19 @@ fun MainScreen(
             ) {
                 ConnectRing(connected = connected, onToggle = onToggle)
                 Spacer(Modifier.height(18.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val dotColor = if (connected) Color(0xFF4ADE80) else Color(0xFF6D5DFC)
-                    Box(modifier = Modifier.size(7.dp).drawBehind {
-                        drawCircle(brush = Brush.radialGradient(
-                            listOf(dotColor.copy(alpha = 0.6f), Color.Transparent),
-                            center = center, radius = size.minDimension * 1.6f))
-                    }.clip(CircleShape).background(dotColor))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Сервер 1 · non.sheremetev.fun",
-                        color = Color(0xFF8B8B93),
-                        fontSize = 13.sp,
-                        letterSpacing = 0.4.sp
+                ServerRow(
+                    label = "Сервер 1 · non.sheremetev.fun",
+                    active = transport == "tls",
+                    connected = connected,
+                    onClick = { onSelectTransport("tls") }
+                )
+                if (mieruHost.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    ServerRow(
+                        label = "Mieru · $mieruHost",
+                        active = transport == "mieru",
+                        connected = connected,
+                        onClick = { onSelectTransport("mieru") }
                     )
                 }
                 Spacer(Modifier.height(36.dp))
@@ -629,8 +649,6 @@ fun ProxyScreen(
     onClear: () -> Unit,
     onBack: () -> Unit,
     onApps: () -> Unit,
-    transport: String,
-    onTransportChange: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Row(
@@ -716,27 +734,39 @@ fun ProxyScreen(
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) { Text("Приложения", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Транспорт", color = Color(0xFF8B8B93), fontSize = 11.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier.weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (transport == "tls") Color(0xFF6D5DFC) else Color(0xFF1D1D23))
-                            .clickable { onTransportChange("tls") }
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) { Text("Текущий TLS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-                    Box(
-                        modifier = Modifier.weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (transport == "mieru") Color(0xFF6D5DFC) else Color(0xFF1D1D23))
-                            .clickable { onTransportChange("mieru") }
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) { Text("Mieru", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-                }
-            }
+            
         }
+    }
+}
+
+// ===== СТРОКА-СЕРВЕР: точка + имя; активная ярче, тап = выбор транспорта =====
+@Composable
+fun ServerRow(label: String, active: Boolean, connected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val dot = when {
+            !active -> Color(0xFF3A3A42)
+            connected -> Color(0xFF4ADE80)
+            else -> Color(0xFF6D5DFC)
+        }
+        Box(
+            modifier = Modifier.size(7.dp).drawBehind {
+                drawCircle(brush = Brush.radialGradient(
+                    listOf(dot.copy(alpha = 0.6f), Color.Transparent),
+                    center = center, radius = size.minDimension * 1.6f))
+            }.clip(CircleShape).background(dot)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            color = if (active) Color(0xFFE6E6EB) else Color(0xFF6F6F78),
+            fontSize = 13.sp,
+            letterSpacing = 0.4.sp
+        )
     }
 }
