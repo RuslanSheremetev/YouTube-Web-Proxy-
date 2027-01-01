@@ -19,6 +19,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -91,6 +94,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
     var token by remember { mutableStateOf(prefs.getString("proxy_token", "") ?: "") }
     var showMenu by remember { mutableStateOf(false) }
     var showAppSelector by remember { mutableStateOf(false) }
+    var screen by remember { mutableStateOf("main") }
     val pm = ctx.packageManager
     var selectedApps by remember { mutableStateOf(prefs.getStringSet("allowed_apps", emptySet()) ?: emptySet()) }
     // При запуске показываем файл last.log, если он есть
@@ -113,7 +117,18 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    if (screen == "journal") {
+        JournalScreen(
+            logs = logs,
+            onBack = { screen = "main" },
+            onCopy = {
+                val text = LogStore.snapshot().joinToString("\n")
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("logs", text))
+            },
+            onClear = { LogStore.clear(); logs = emptyList() }
+        )
+    } else Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -175,36 +190,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
 
         Spacer(Modifier.height(24.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = {
-                val text = LogStore.snapshot().joinToString("\n")
-                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("logs", text))
-            }) { Text("Скопировать") }
-
-            Button(onClick = { LogStore.clear(); logs = emptyList() }) { Text("Очистить") }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF1A1A1A))
-                    .padding(8.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                logs.forEach { line ->
-                    Text(
-                        text = line,
-                        color = Color(0xFFBDBDBD),
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            }
+            
         }
         
         // Меню три точки
@@ -217,6 +203,10 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
                 )
             }
             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Журнал") },
+                    onClick = { showMenu = false; screen = "journal" }
+                )
                 DropdownMenuItem(
                     text = { Text("Select Apps") },
                     onClick = {
@@ -281,5 +271,61 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
                 }
             }
         )
+    }
+}
+
+// ===== ЖУРНАЛ: шапка (назад/копировать/очистить) + логи #060608 =====
+@Composable
+fun JournalScreen(
+    logs: List<String>,
+    onBack: () -> Unit,
+    onCopy: () -> Unit,
+    onClear: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Назад", tint = Color(0xFFCFCFD6))
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = "Журнал",
+                color = Color(0xFFE6E6EB),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onCopy) {
+                Icon(Icons.Default.ContentCopy, contentDescription = "Скопировать",
+                    tint = Color(0xFFCFCFD6), modifier = Modifier.size(20.dp))
+            }
+            IconButton(onClick = onClear) {
+                Icon(Icons.Default.Delete, contentDescription = "Очистить",
+                    tint = Color(0xFFCFCFD6), modifier = Modifier.size(20.dp))
+            }
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF141418)))
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF060608))
+                .padding(14.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            logs.forEach { line ->
+                Text(
+                    text = line,
+                    color = Color(0xFF9A9AA3),
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    lineHeight = 17.sp
+                )
+            }
+        }
     }
 }
