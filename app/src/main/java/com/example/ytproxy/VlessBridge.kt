@@ -81,9 +81,10 @@ object VlessBridge {
         val ip = resolveHost(host)
 
         val user = JSONObject().put("id", uuid).put("encryption", "none")
-        val vnext = JSONObject().put("address", ip).put("port", port)
+        val settings = JSONObject()
+            .put("address", ip)
+            .put("port", port)
             .put("users", JSONArray().put(user))
-        val settings = JSONObject().put("vnext", JSONArray().put(vnext))
         val stream = JSONObject().put("network", type).put("security", security)
         if (security == "reality") {
             val reality = JSONObject()
@@ -123,8 +124,8 @@ object VlessBridge {
         pb.redirectErrorStream(true)
         pb.redirectOutput(log)
         proc = pb.start()
-        Thread.sleep(1500)
-        val tail = if (log.exists()) log.readText().takeLast(200).replace('\n', ' ') else ""
+        Thread.sleep(2500)
+        val tail = if (log.exists()) log.readText().takeLast(500).replace('\n', ' ') else ""
         LogStore.add("Vless", "start: alive=" + (proc?.isAlive == true) + " log=" + tail)
         true
     } catch (e: Exception) {
