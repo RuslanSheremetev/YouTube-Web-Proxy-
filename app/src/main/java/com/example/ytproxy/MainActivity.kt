@@ -129,6 +129,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
     var transport by remember { mutableStateOf(prefs.getString("transport", "tls") ?: "tls") }
     var mieruCfg by remember { mutableStateOf(prefs.getString("mieru_config", "") ?: "") }
     var naiveCfg by remember { mutableStateOf(prefs.getString("naive_config", "") ?: "") }
+    var vlessCfg by remember { mutableStateOf(prefs.getString("vless_config", "") ?: "") }
     val mieruHost = remember(mieruCfg) {
         val t = mieruCfg.trim()
         val at = t.lastIndexOf('@')
@@ -141,6 +142,12 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
         val at = t.lastIndexOf('@')
         if (t.startsWith("https://") && at > 0)
             t.substring(at + 1).substringBefore(':').substringBefore('?').substringBefore('/')
+        else ""
+    }
+    val vlessHost = remember(vlessCfg) {
+        val t = vlessCfg.trim().removePrefix("vless://").substringBefore('#')
+        val at = t.lastIndexOf('@')
+        if (at > 0) t.substring(at + 1).substringBefore(':').substringBefore('?').substringBefore('/')
         else ""
     }
     val pm = ctx.packageManager
@@ -187,7 +194,11 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
             naiveCfg = naiveCfg,
             onNaiveChange = { naiveCfg = it },
             onSaveNaive = { prefs.edit().putString("naive_config", naiveCfg.trim()).apply() },
-            onClearNaive = { naiveCfg = ""; prefs.edit().remove("naive_config").apply() }
+            onClearNaive = { naiveCfg = ""; prefs.edit().remove("naive_config").apply() },
+            vlessCfg = vlessCfg,
+            onVlessChange = { vlessCfg = it },
+            onSaveVless = { prefs.edit().putString("vless_config", vlessCfg.trim()).apply() },
+            onClearVless = { vlessCfg = ""; prefs.edit().remove("vless_config").apply() }
         )
     } else if (sc == "proxy") {
         ProxyScreen(
@@ -227,6 +238,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
             transport = transport,
             mieruHost = mieruHost,
             naiveHost = naiveHost,
+            vlessHost = vlessHost,
             onSelectTransport = { transport = it; onSelectTransport(it) }
         )
     }
@@ -360,7 +372,11 @@ fun TokenScreen(
     naiveCfg: String,
     onNaiveChange: (String) -> Unit,
     onSaveNaive: () -> Unit,
-    onClearNaive: () -> Unit
+    onClearNaive: () -> Unit,
+    vlessCfg: String,
+    onVlessChange: (String) -> Unit,
+    onSaveVless: () -> Unit,
+    onClearVless: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Row(
@@ -527,6 +543,53 @@ fun TokenScreen(
                     Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(text = "VLESS ссылка / конфиг", color = Color(0xFF8B8B93), fontSize = 11.sp)
+                BasicTextField(
+                    value = vlessCfg,
+                    onValueChange = onVlessChange,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    cursorBrush = SolidColor(Color(0xFF6D5DFC)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 96.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF111114))
+                        .border(1.dp, Color(0xFF26262C), RoundedCornerShape(12.dp))
+                        .padding(13.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF6D5DFC))
+                        .clickable { onSaveVless() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Сохранить", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1D1D23))
+                        .clickable { onClearVless() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
@@ -542,6 +605,7 @@ fun MainScreen(
     transport: String,
     mieruHost: String,
     naiveHost: String,
+    vlessHost: String,
     onSelectTransport: (String) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -599,6 +663,15 @@ fun MainScreen(
                         active = transport == "naive",
                         connected = connected,
                         onClick = { onSelectTransport("naive") }
+                    )
+                }
+                if (vlessHost.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    ServerRow(
+                        label = "VLESS · $vlessHost",
+                        active = transport == "vless",
+                        connected = connected,
+                        onClick = { onSelectTransport("vless") }
                     )
                 }
                 Spacer(Modifier.height(36.dp))
