@@ -128,10 +128,18 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
     var proxyPort by remember { mutableStateOf(prefs.getString("proxy_port", "443") ?: "443") }
     var transport by remember { mutableStateOf(prefs.getString("transport", "tls") ?: "tls") }
     var mieruCfg by remember { mutableStateOf(prefs.getString("mieru_config", "") ?: "") }
+    var naiveCfg by remember { mutableStateOf(prefs.getString("naive_config", "") ?: "") }
     val mieruHost = remember(mieruCfg) {
         val t = mieruCfg.trim()
         val at = t.lastIndexOf('@')
         if (t.startsWith("mierus://") && at > 0)
+            t.substring(at + 1).substringBefore(':').substringBefore('?').substringBefore('/')
+        else ""
+    }
+    val naiveHost = remember(naiveCfg) {
+        val t = naiveCfg.trim().removePrefix("naive+")
+        val at = t.lastIndexOf('@')
+        if (t.startsWith("https://") && at > 0)
             t.substring(at + 1).substringBefore(':').substringBefore('?').substringBefore('/')
         else ""
     }
@@ -175,7 +183,11 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
             mieruCfg = mieruCfg,
             onMieruChange = { mieruCfg = it },
             onSaveMieru = { prefs.edit().putString("mieru_config", mieruCfg.trim()).apply() },
-            onClearMieru = { mieruCfg = ""; prefs.edit().remove("mieru_config").apply() }
+            onClearMieru = { mieruCfg = ""; prefs.edit().remove("mieru_config").apply() },
+            naiveCfg = naiveCfg,
+            onNaiveChange = { naiveCfg = it },
+            onSaveNaive = { prefs.edit().putString("naive_config", naiveCfg.trim()).apply() },
+            onClearNaive = { naiveCfg = ""; prefs.edit().remove("naive_config").apply() }
         )
     } else if (sc == "proxy") {
         ProxyScreen(
@@ -214,6 +226,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
             onToken = { screen = "token" },
             transport = transport,
             mieruHost = mieruHost,
+            naiveHost = naiveHost,
             onSelectTransport = { transport = it; onSelectTransport(it) }
         )
     }
@@ -343,7 +356,11 @@ fun TokenScreen(
     mieruCfg: String,
     onMieruChange: (String) -> Unit,
     onSaveMieru: () -> Unit,
-    onClearMieru: () -> Unit
+    onClearMieru: () -> Unit,
+    naiveCfg: String,
+    onNaiveChange: (String) -> Unit,
+    onSaveNaive: () -> Unit,
+    onClearNaive: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Row(
@@ -463,6 +480,53 @@ fun TokenScreen(
                     Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(text = "Naive ссылка / конфиг", color = Color(0xFF8B8B93), fontSize = 11.sp)
+                BasicTextField(
+                    value = naiveCfg,
+                    onValueChange = onNaiveChange,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    cursorBrush = SolidColor(Color(0xFF6D5DFC)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 96.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF111114))
+                        .border(1.dp, Color(0xFF26262C), RoundedCornerShape(12.dp))
+                        .padding(13.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF6D5DFC))
+                        .clickable { onSaveNaive() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Сохранить", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1D1D23))
+                        .clickable { onClearNaive() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
@@ -477,6 +541,7 @@ fun MainScreen(
     onToken: () -> Unit,
     transport: String,
     mieruHost: String,
+    naiveHost: String,
     onSelectTransport: (String) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -525,6 +590,15 @@ fun MainScreen(
                         active = transport == "mieru",
                         connected = connected,
                         onClick = { onSelectTransport("mieru") }
+                    )
+                }
+                if (naiveHost.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    ServerRow(
+                        label = "Naive · $naiveHost",
+                        active = transport == "naive",
+                        connected = connected,
+                        onClick = { onSelectTransport("naive") }
                     )
                 }
                 Spacer(Modifier.height(36.dp))

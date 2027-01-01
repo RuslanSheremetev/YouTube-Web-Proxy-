@@ -101,10 +101,17 @@ class ProxyVpnService : VpnService() {
         val transport = trPrefs.getString("transport", "tls") ?: "tls"
         if (transport == "mieru") {
             try { socks.stop() } catch (_: Exception) {}
+            NaiveBridge.stop(this)
             MieruBridge.stop(this)
             MieruBridge.start(this, trPrefs.getString("mieru_config", "") ?: "")
+        } else if (transport == "naive") {
+            try { socks.stop() } catch (_: Exception) {}
+            MieruBridge.stop(this)
+            NaiveBridge.stop(this)
+            NaiveBridge.start(this, trPrefs.getString("naive_config", "") ?: "")
         } else {
             MieruBridge.stop(this)
+            NaiveBridge.stop(this)
             socks.start()
         }
 
