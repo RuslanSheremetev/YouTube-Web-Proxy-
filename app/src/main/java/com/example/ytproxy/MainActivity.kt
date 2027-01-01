@@ -37,6 +37,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -92,9 +111,10 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
     var logs by remember { mutableStateOf(LogStore.snapshot()) }
     val prefs = ctx.getSharedPreferences("ytproxy", Context.MODE_PRIVATE)
     var token by remember { mutableStateOf(prefs.getString("proxy_token", "") ?: "") }
-    var showMenu by remember { mutableStateOf(false) }
     var showAppSelector by remember { mutableStateOf(false) }
     var screen by remember { mutableStateOf("main") }
+    var proxyHost by remember { mutableStateOf(prefs.getString("proxy_host", "non.sheremetev.fun") ?: "non.sheremetev.fun") }
+    var proxyPort by remember { mutableStateOf(prefs.getString("proxy_port", "443") ?: "443") }
     val pm = ctx.packageManager
     var selectedApps by remember { mutableStateOf(prefs.getStringSet("allowed_apps", emptySet()) ?: emptySet()) }
     // При запуске показываем файл last.log, если он есть
@@ -117,7 +137,15 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
         }
     }
 
-    if (screen == "token") {
+    AnimatedContent(
+        targetState = screen,
+        transitionSpec = {
+            (slideInHorizontally(tween(250, easing = FastOutSlowInEasing)) { it } togetherWith
+                slideOutHorizontally(tween(250, easing = FastOutSlowInEasing)) { it }).apply { targetContentZIndex = 1f }
+        },
+        label = "screens"
+    ) { sc ->
+    if (sc == "token") {
         TokenScreen(
             token = token,
             onTokenChange = { token = it },
@@ -125,7 +153,24 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             onClear = { token = ""; prefs.edit().remove("proxy_token").apply() },
             onBack = { screen = "main" }
         )
-    } else if (screen == "journal") {
+    } else if (sc == "proxy") {
+        ProxyScreen(
+            host = proxyHost,
+            port = proxyPort,
+            onHostChange = { proxyHost = it },
+            onPortChange = { proxyPort = it },
+            onSave = {
+                prefs.edit().putString("proxy_host", proxyHost.trim())
+                    .putString("proxy_port", proxyPort.trim()).apply()
+            },
+            onClear = {
+                proxyHost = ""; proxyPort = ""
+                prefs.edit().remove("proxy_host").remove("proxy_port").apply()
+            },
+            onBack = { screen = "main" },
+            onApps = { showAppSelector = true }
+        )
+    } else if (sc == "journal") {
         JournalScreen(
             logs = logs,
             onBack = { screen = "main" },
@@ -136,74 +181,19 @@ fun Screen(connected: Boolean, onToggle: () -> Unit) {
             },
             onClear = { LogStore.clear(); logs = emptyList() }
         )
-    } else Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-
-                Spacer(Modifier.height(24.dp))
-
-
-        Box(
-            modifier = Modifier
-                .size(200.dp)
-                .clip(CircleShape)
-                .background(Color(0xFF0A0A0A))
-                .border(
-                    width = 2.dp,
-                    brush = Brush.radialGradient(listOf(Color.White, Color(0xFF6A6A6A))),
-                    shape = CircleShape
-                )
-                .clickable { onToggle() },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = if (connected) "Отключиться" else "Подключиться",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-            
-        }
-        
-        // Меню три точки
-        Box(modifier = Modifier.align(Alignment.TopEnd)) {
-            IconButton(onClick = { showMenu = true }) {
-                Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.MoreVert,
-                    contentDescription = "Menu",
-                    tint = Color.White
-                )
-            }
-            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                DropdownMenuItem(
-                    text = { Text("Журнал") },
-                    onClick = { showMenu = false; screen = "journal" }
-                )
-                DropdownMenuItem(
-                    text = { Text("Токен") },
-                    onClick = { showMenu = false; screen = "token" }
-                )
-                DropdownMenuItem(
-                    text = { Text("Select Apps") },
-                    onClick = {
-                        showMenu = false
-                        showAppSelector = true
-                    }
-                )
-            }
-        }
+    } else {
+        MainScreen(
+            connected = connected,
+            onToggle = onToggle,
+            onJournal = { screen = "journal" },
+            onProxy = { screen = "proxy" },
+            onToken = { screen = "token" }
+        )
     }
     
     // Диалог выбора приложений
+    }
+
     if (showAppSelector) {
         AlertDialog(
             onDismissRequest = { showAppSelector = false },
@@ -395,6 +385,274 @@ fun TokenScreen(
                     Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+        }
+    }
+}
+
+// ===== ГЛАВНЫЙ: topbar + кольцо по центру + имя сервера (по дизайну) =====
+@Composable
+fun MainScreen(
+    connected: Boolean,
+    onToggle: () -> Unit,
+    onJournal: () -> Unit,
+    onProxy: () -> Unit,
+    onToken: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "YT PROXY",
+                    color = Color(0xFF6F6F78),
+                    fontSize = 13.sp,
+                    letterSpacing = 2.sp
+                )
+                Box(
+                    modifier = Modifier.size(40.dp).clip(CircleShape).clickable { showMenu = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "Menu",
+                        tint = Color(0xFFCFCFD6),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                ConnectRing(connected = connected, onToggle = onToggle)
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val dotColor = if (connected) Color(0xFF4ADE80) else Color(0xFF6D5DFC)
+                    Box(modifier = Modifier.size(7.dp).drawBehind {
+                        drawCircle(brush = Brush.radialGradient(
+                            listOf(dotColor.copy(alpha = 0.6f), Color.Transparent),
+                            center = center, radius = size.minDimension * 1.6f))
+                    }.clip(CircleShape).background(dotColor))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Сервер 1 · non.sheremetev.fun",
+                        color = Color(0xFF8B8B93),
+                        fontSize = 13.sp,
+                        letterSpacing = 0.4.sp
+                    )
+                }
+                Spacer(Modifier.height(36.dp))
+            }
+        }
+        DesignMenu(
+            expanded = showMenu,
+            onDismiss = { showMenu = false },
+            onJournal = { showMenu = false; onJournal() },
+            onProxy = { showMenu = false; onProxy() },
+            onToken = { showMenu = false; onToken() }
+        )
+    }
+}
+
+// ===== МЕНЮ: панель #141418 / border #26262C / radius 14, scale+fade 150ms =====
+@Composable
+fun DesignMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onJournal: () -> Unit,
+    onProxy: () -> Unit,
+    onToken: () -> Unit
+) {
+    if (!expanded) return
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+    val scale by animateFloatAsState(if (visible) 1f else 0.95f, tween(150), label = "menuScale")
+    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(150), label = "menuAlpha")
+    val density = LocalDensity.current
+    val ox = with(density) { -14.dp.roundToPx() }
+    val oy = with(density) { 56.dp.roundToPx() }
+    Popup(
+        alignment = Alignment.TopEnd,
+        offset = IntOffset(ox, oy),
+        onDismissRequest = onDismiss,
+        focusable = true
+    ) {
+        Column(
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = scale; scaleY = scale; this.alpha = alpha
+                    transformOrigin = TransformOrigin(1f, 0f)
+                }
+                .widthIn(min = 200.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF141418))
+                .border(1.dp, Color(0xFF26262C), RoundedCornerShape(14.dp))
+                .padding(6.dp)
+        ) {
+            DesignMenuItem("Журнал", onJournal)
+            DesignMenuItem("Проксирование", onProxy)
+            DesignMenuItem("Токен", onToken)
+        }
+    }
+}
+
+@Composable
+fun DesignMenuItem(text: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp)
+    ) {
+        Text(text, color = Color(0xFFE6E6EB), fontSize = 14.sp)
+    }
+}
+
+// ===== КОЛЬЦО: 230dp, свечение при connected, вибрация на toggle =====
+@Composable
+fun ConnectRing(connected: Boolean, onToggle: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    val borderColor by animateColorAsState(
+        if (connected) Color(0xFF6D5DFC) else Color(0xFF3A3A42), tween(250), label = "ringBorder")
+    val glow by animateFloatAsState(if (connected) 1f else 0f, tween(250), label = "ringGlow")
+    Box(modifier = Modifier.size(330.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.matchParentSize().drawBehind {
+            if (glow > 0f) drawCircle(brush = Brush.radialGradient(
+                listOf(Color(0xFF6D5DFC).copy(alpha = 0.35f * glow), Color.Transparent),
+                center = center, radius = size.minDimension / 2f))
+        })
+        Box(
+            modifier = Modifier
+                .size(230.dp)
+                .clip(CircleShape)
+                .drawBehind {
+                    drawCircle(brush = Brush.radialGradient(
+                        listOf(Color(0xFF6D5DFC).copy(alpha = 0.10f), Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 0.45f),
+                        radius = size.minDimension * 0.65f))
+                    if (glow > 0f) drawCircle(brush = Brush.radialGradient(
+                        listOf(Color.Transparent, Color(0xFF6D5DFC).copy(alpha = 0.12f * glow)),
+                        center = center, radius = size.minDimension / 2f))
+                }
+                .border(1.5.dp, borderColor, CircleShape)
+                .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onToggle()
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (connected) "Отключиться" else "Подключиться",
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+// ===== ПРОКСИРОВАНИЕ: адрес/порт + Сохранить/Очистить + Приложения =====
+@Composable
+fun ProxyScreen(
+    host: String,
+    port: String,
+    onHostChange: (String) -> Unit,
+    onPortChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onClear: () -> Unit,
+    onBack: () -> Unit,
+    onApps: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Назад", tint = Color(0xFFCFCFD6))
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = "Проксирование",
+                color = Color(0xFFE6E6EB),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF141418)))
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Адрес прокси", color = Color(0xFF8B8B93), fontSize = 11.sp)
+                BasicTextField(
+                    value = host,
+                    onValueChange = onHostChange,
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace),
+                    cursorBrush = SolidColor(Color(0xFF6D5DFC)),
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF111114))
+                        .border(1.dp, Color(0xFF26262C), RoundedCornerShape(12.dp))
+                        .padding(13.dp)
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Порт", color = Color(0xFF8B8B93), fontSize = 11.sp)
+                BasicTextField(
+                    value = port,
+                    onValueChange = onPortChange,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace),
+                    cursorBrush = SolidColor(Color(0xFF6D5DFC)),
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF111114))
+                        .border(1.dp, Color(0xFF26262C), RoundedCornerShape(12.dp))
+                        .padding(13.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier.weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF6D5DFC))
+                        .clickable { onSave() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text("Сохранить", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                Box(
+                    modifier = Modifier.weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1D1D23))
+                        .clickable { onClear() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            }
+            Box(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF1D1D23))
+                    .clickable { onApps() }
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) { Text("Приложения", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
