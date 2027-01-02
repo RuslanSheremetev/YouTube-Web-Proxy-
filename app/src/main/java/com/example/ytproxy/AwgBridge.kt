@@ -1,13 +1,14 @@
 package com.example.ytproxy
 
 import android.content.Context
+import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
+import android.os.ParcelFileDescriptor
 import android.util.Base64
 import org.json.JSONObject
 import java.io.File
 import java.net.InetAddress
-import java.util.concurrent.TimeUnit
 
 object AwgBridge {
     private var proc: Process? = null
@@ -30,20 +31,43 @@ object AwgBridge {
     private fun b64hex(s: String): String =
         Base64.decode(s.trim(), Base64.DEFAULT).joinToString("") { "%02x".format(it) }
 
+    private fun udpDns(host: String, server: String): String? = try {
+        val id = java.util.Random().nextInt(0xFFFF)
+        val bos = java.io.ByteArrayOutputStream()
+        bos.write(byteArrayOf((id shr 8).toByte(), id.toByte(), 1, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+        for (part in host.split('.')) { bos.write(part.length); bos.write(part.toByteArray()) }
+        bos.write(0); bos.write(byteArrayOf(0, 1, 0, 1))
+        val q = bos.toByteArray()
+        val ds = java.net.DatagramSocket()
+        ds.soTimeout = 2500
+        ds.send(java.net.DatagramPacket(q, q.size, InetAddress.getByName(server), 53))
+        val buf = ByteArray(1500)
+        ds.receive(java.net.DatagramPacket(buf, buf.size))
+        ds.close()
+        var i = 12
+        while (buf[i].toInt() != 0) i += buf[i].toInt() + 1
+        i += 5
+        val ancount = ((buf[6].toInt() and 0xFF) shl 8) or (buf[7].toInt() and 0xFF)
+        var res: String? = null
+        var n = 0
+        while (n < ancount && res == null) {
+            if (buf[i].toInt() and 0xC0 == 0xC0) i += 2
+            else { while (buf[i].toInt() != 0) i += buf[i].toInt() + 1; i++ }
+            val type = ((buf[i].toInt() and 0xFF) shl 8) or (buf[i + 1].toInt() and 0xFF)
+            i += 8
+            val rdlen = ((buf[i].toInt() and 0xFF) shl 8) or (buf[i + 1].toInt() and 0xFF)
+            i += 2
+            if (type == 1 && rdlen == 4)
+                res = "${buf[i].toInt() and 0xFF}.${buf[i+1].toInt() and 0xFF}.${buf[i+2].toInt() and 0xFF}.${buf[i+3].toInt() and 0xFF}"
+            i += rdlen; n++
+        }
+        res
+    } catch (_: Exception) { null }
+
     private fun resolveHost(host: String): String {
         if (host.matches(Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}"))) return host
-        for (doh in listOf("https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query", "https://dns.google/resolve")) {
-            try {
-                val c = java.net.URL(doh + "?name=" + host + "&type=A")
-                    .openConnection() as javax.net.ssl.HttpsURLConnection
-                c.setRequestProperty("Accept", "application/dns-json")
-                c.connectTimeout = 3000; c.readTimeout = 3000
-                val ans = JSONObject(c.inputStream.bufferedReader().readText()).optJSONArray("Answer")
-                if (ans != null) for (i in 0 until ans.length()) {
-                    val e = ans.getJSONObject(i)
-                    if (e.optInt("type") == 1) return e.getString("data")
-                }
-            } catch (_: Exception) { }
+        for (s in listOf("8.8.8.8", "1.1.1.1", "77.88.8.8")) {
+            udpDns(host, s)?.let { LogStore.add("Awg", "dns: $host -> $it (udp $s)"); return it }
         }
         try { return InetAddress.getByName(host).hostAddress ?: host } catch (_: Exception) { }
         return host
@@ -59,6 +83,24 @@ object AwgBridge {
             val v = confValue(input, k)
             if (v.isNotEmpty()) sb.append(k.lowercase()).append('=').append(v).append('\n')
         }
+        for ((ck, uk) in mapOf(
+            "ContentPaddingAddition" to "content_padding_addition",
+            "RekeyAfterTime" to "rekey_after_time",
+            "RekeyTimeout" to "rekey_timeout",
+            "RejectAfterTime" to "reject_after_time",
+            "KeepaliveTimeout" to "keepalive_timeout",
+            "MaxHandshakeAttempts" to "max_handshake_attempts"
+        )) {
+            val v = confValue(input, ck)
+            if (v.isNotEmpty()) sb.append(uk).append('=').append(v).append('\n')
+        }
+        for ((ck, uk) in mapOf("RandomTrailers" to "random_trailers", "DisableCookies" to "disable_cookies")) {
+            val v = confValue(input, ck)
+            if (v.isNotEmpty()) {
+                val b = v.lowercase() in listOf("on", "true", "yes", "1")
+                sb.append(uk).append('=').append(b).append('\n')
+            }
+        }
         val hpk = confValue(input, "HeaderProtectionKey")
         if (hpk.isNotEmpty()) sb.append("header_protection_key=").append(b64hex(hpk)).append('\n')
         val pub = confValue(input, "PublicKey")
@@ -71,7 +113,8 @@ object AwgBridge {
         val h = ep.substringBeforeLast(':')
         val p = ep.substringAfterLast(':', "51820")
         sb.append("endpoint=").append(resolveHost(h)).append(':').append(p).append('\n')
-        sb.append("persistent_keepalive_interval=25\nreplace_allowed_ips=true\n")
+        val ka = confValue(input, "PersistentKeepalive").toIntOrNull() ?: 25
+        sb.append("persistent_keepalive_interval=").append(ka).append("\nreplace_allowed_ips=true\n")
         val allowed = confValue(input, "AllowedIPs")
         val list = if (allowed.isNotEmpty()) allowed.split(",").map { it.trim() } else listOf("0.0.0.0/0")
         list.forEach { sb.append("allowed_ip=").append(it).append('\n') }
@@ -82,19 +125,29 @@ object AwgBridge {
     private fun tail(f: File): String =
         if (f.exists()) f.readText().takeLast(400).replace('\n', ' ') else ""
 
-    fun start(ctx: Context, tunFd: Int, input: String): Boolean = try {
-        val sock = File(dir(ctx), "awg0.sock"); if (sock.exists()) sock.delete()
+    fun start(ctx: Context, tun: ParcelFileDescriptor, input: String): Boolean = try {
+        val uapiSock = File(dir(ctx), "awg0.sock"); if (uapiSock.exists()) uapiSock.delete()
         val log = File(dir(ctx), "client.log"); if (log.exists()) log.delete()
+        val srv = LocalServerSocket("ytproxy-awg-tun")
         val pb = ProcessBuilder(lib(ctx), "awg0")
-        pb.environment()["WG_TUN_FD"] = tunFd.toString()
+        pb.environment()["WG_TUN_SOCKET"] = "@ytproxy-awg-tun"
         pb.environment()["WG_PROCESS_FOREGROUND"] = "1"
         pb.redirectErrorStream(true); pb.redirectOutput(log)
         proc = pb.start()
+        srv.soTimeout = 6000
+        val c = srv.accept()
+        c.setFileDescriptorsForSend(arrayOf(tun.fileDescriptor))
+        c.outputStream.write(1)
+        c.outputStream.flush()
+        c.soTimeout = 6000
+        try { c.inputStream.read() } catch (_: Exception) {}
+        c.close(); srv.close()
+        LogStore.add("Awg", "tun fd sent")
         var waited = 0
-        while (!sock.exists() && waited < 4000) { Thread.sleep(100); waited += 100 }
-        if (!sock.exists()) throw IllegalStateException("no socket; log=" + tail(log))
+        while (!uapiSock.exists() && waited < 6000) { Thread.sleep(100); waited += 100 }
+        if (!uapiSock.exists()) throw IllegalStateException("no uapi socket; log=" + tail(log))
         val ls = LocalSocket()
-        ls.connect(LocalSocketAddress(sock.absolutePath, LocalSocketAddress.Namespace.FILESYSTEM))
+        ls.connect(LocalSocketAddress(uapiSock.absolutePath, LocalSocketAddress.Namespace.FILESYSTEM))
         ls.outputStream.write(buildUapi(input).toByteArray())
         ls.outputStream.flush()
         val resp = ls.inputStream.bufferedReader().readText().trim()

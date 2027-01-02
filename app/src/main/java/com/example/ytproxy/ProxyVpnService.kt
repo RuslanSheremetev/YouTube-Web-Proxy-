@@ -143,7 +143,7 @@ class ProxyVpnService : VpnService() {
             AwgBridge.stop(this)
             ByeDpiBridge.stop(this)
             try { android.system.Os.fcntlInt(tun!!.fileDescriptor, android.system.OsConstants.F_SETFD, 0) } catch (_: Exception) {}
-            AwgBridge.start(this, tun!!.fd, trPrefs.getString("awg_config", "") ?: "")
+            AwgBridge.start(this, tun!!, trPrefs.getString("awg_config", "") ?: "")
         } else if (transport == "byedpi") {
             try { socks.stop() } catch (_: Exception) {}
             MieruBridge.stop(this)
