@@ -134,6 +134,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
     var vlessCfg by remember { mutableStateOf(prefs.getString("vless_config", "") ?: "") }
     var awgCfg by remember { mutableStateOf(prefs.getString("awg_config", "") ?: "") }
     var byedpiCfg by remember { mutableStateOf(prefs.getString("byedpi_config", "") ?: "") }
+    var hysCfg by remember { mutableStateOf(prefs.getString("hys_config", "") ?: "") }
     val mieruHost = remember(mieruCfg) {
         val t = mieruCfg.trim()
         val at = t.lastIndexOf('@')
@@ -159,6 +160,12 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
         m?.groupValues?.get(1) ?: ""
     }
     val byedpiHost = remember(byedpiCfg) { if (byedpiCfg.isNotBlank()) "локально" else "" }
+    val hysHost = remember(hysCfg) {
+        val t = hysCfg.trim().removePrefix("hysteria2://").removePrefix("hy2://").substringBefore('#')
+        val at = t.lastIndexOf('@')
+        if (at > 0) t.substring(at + 1).substringBefore(':').substringBefore('?').substringBefore('/')
+        else ""
+    }
     val pm = ctx.packageManager
     var selectedApps by remember { mutableStateOf(prefs.getStringSet("allowed_apps", emptySet()) ?: emptySet()) }
     // При запуске показываем файл last.log, если он есть
@@ -218,7 +225,11 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
             byedpiCfg = byedpiCfg,
             onByedpiChange = { byedpiCfg = it },
             onSaveByedpi = { prefs.edit().putString("byedpi_config", byedpiCfg.trim()).apply() },
-            onClearByedpi = { byedpiCfg = ""; prefs.edit().remove("byedpi_config").apply() }
+            onClearByedpi = { byedpiCfg = ""; prefs.edit().remove("byedpi_config").apply() },
+            hysCfg = hysCfg,
+            onHysChange = { hysCfg = it },
+            onSaveHys = { prefs.edit().putString("hys_config", hysCfg.trim()).apply() },
+            onClearHys = { hysCfg = ""; prefs.edit().remove("hys_config").apply() }
         )
     } else if (sc == "proxy") {
         ProxyScreen(
@@ -261,6 +272,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
             vlessHost = vlessHost,
             awgHost = awgHost,
             byedpiHost = byedpiHost,
+            hysHost = hysHost,
             onSelectTransport = { transport = it; onSelectTransport(it) },
             onExit = onExit,
             onDeleteTransport = { t ->
@@ -417,7 +429,11 @@ fun TokenScreen(
     byedpiCfg: String,
     onByedpiChange: (String) -> Unit,
     onSaveByedpi: () -> Unit,
-    onClearByedpi: () -> Unit
+    onClearByedpi: () -> Unit,
+    hysCfg: String,
+    onHysChange: (String) -> Unit,
+    onSaveHys: () -> Unit,
+    onClearHys: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Row(
@@ -725,6 +741,53 @@ fun TokenScreen(
                     Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(text = "Hysteria2 ссылка / конфиг", color = Color(0xFF8B8B93), fontSize = 11.sp)
+                BasicTextField(
+                    value = hysCfg,
+                    onValueChange = onHysChange,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    cursorBrush = SolidColor(Color(0xFF6D5DFC)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 96.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF111114))
+                        .border(1.dp, Color(0xFF26262C), RoundedCornerShape(12.dp))
+                        .padding(13.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF6D5DFC))
+                        .clickable { onSaveHys() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Сохранить", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1D1D23))
+                        .clickable { onClearHys() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
@@ -743,6 +806,7 @@ fun MainScreen(
     vlessHost: String,
     awgHost: String,
     byedpiHost: String,
+    hysHost: String,
     onSelectTransport: (String) -> Unit,
     onExit: () -> Unit,
     onDeleteTransport: (String) -> Unit
@@ -842,6 +906,15 @@ fun MainScreen(
                         active = transport == "byedpi",
                         connected = connected,
                         onClick = { onSelectTransport("byedpi") }
+                    )
+                }
+                if (hysHost.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    ServerRow(
+                        label = "Hysteria2 · $hysHost",
+                        active = transport == "hys",
+                        connected = connected,
+                        onClick = { onSelectTransport("hys") }
                     )
                 }
                 Spacer(Modifier.height(36.dp))
