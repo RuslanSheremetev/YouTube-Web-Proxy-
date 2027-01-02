@@ -19,7 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -763,12 +763,12 @@ fun MainScreen(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onDeleteTransport(transport) },
+                        modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onToken() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Delete server",
+                            Icons.Default.Add,
+                            contentDescription = "Add server",
                             tint = Color(0xFF8B8B93),
                             modifier = Modifier.size(20.dp)
                         )
