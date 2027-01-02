@@ -190,6 +190,10 @@ object VlessBridge {
     fun start(ctx: Context, input: String): Boolean = try {
         val f = File(ctx.filesDir, "vless-config.json")
         LogStore.add("Vless", "input=" + input.take(100))
+        if (input.isBlank()) {
+            LogStore.add("Vless", "ERROR: vless_config is empty")
+            return false
+        }
         val cfg = buildConfig(input)
         LogStore.add("Vless", "config=" + cfg.take(300))
         f.writeText(cfg)

@@ -116,7 +116,9 @@ class ProxyVpnService : VpnService() {
             MieruBridge.stop(this)
             NaiveBridge.stop(this)
             VlessBridge.stop(this)
-            VlessBridge.start(this, trPrefs.getString("vless_config", "") ?: "")
+            val vlessCfg = trPrefs.getString("vless_config", "") ?: ""
+            LogStore.add("Vpn", "vless_config len=" + vlessCfg.length + " head=" + vlessCfg.take(50))
+            VlessBridge.start(this, vlessCfg)
         } else {
             MieruBridge.stop(this)
             NaiveBridge.stop(this)

@@ -197,7 +197,10 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
             onClearNaive = { naiveCfg = ""; prefs.edit().remove("naive_config").apply() },
             vlessCfg = vlessCfg,
             onVlessChange = { vlessCfg = it },
-            onSaveVless = { prefs.edit().putString("vless_config", vlessCfg.trim()).apply() },
+            onSaveVless = {
+                prefs.edit().putString("vless_config", vlessCfg.trim()).apply()
+                LogStore.add("Main", "saved vless_config len=" + vlessCfg.trim().length + " head=" + vlessCfg.trim().take(50))
+            },
             onClearVless = { vlessCfg = ""; prefs.edit().remove("vless_config").apply() }
         )
     } else if (sc == "proxy") {
