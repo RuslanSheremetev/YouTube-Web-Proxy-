@@ -187,29 +187,32 @@ object VlessBridge {
             .toString()
     }
 
-    fun start(ctx: Context, input: String): Boolean = try {
-        val f = File(ctx.filesDir, "vless-config.json")
-        LogStore.add("Vless", "input=" + input.take(100))
-        if (input.isBlank()) {
-            LogStore.add("Vless", "ERROR: vless_config is empty")
-            return false
+    fun start(ctx: Context, input: String): Boolean {
+        return try {
+            val f = File(ctx.filesDir, "vless-config.json")
+            LogStore.add("Vless", "input=" + input.take(100))
+            if (input.isBlank()) {
+                LogStore.add("Vless", "ERROR: vless_config is empty")
+                return false
+            }
+            val cfg = buildConfig(input)
+            LogStore.add("Vless", "config=" + cfg.take(300))
+            f.writeText(cfg)
+            val log = File(home(ctx), "client.log")
+            if (log.exists()) log.delete()
+            val pb = ProcessBuilder(lib(ctx), "run", "-c", f.absolutePath)
+            pb.environment()["HOME"] = home(ctx).absolutePath
+            pb.redirectErrorStream(true)
+            pb.redirectOutput(log)
+            proc = pb.start()
+            Thread.sleep(2500)
+            val tail = if (log.exists()) log.readText().takeLast(500).replace('\n', ' ') else ""
+            LogStore.add("Vless", "start: alive=" + (proc?.isAlive == true) + " log=" + tail)
+            true
+        } catch (e: Exception) {
+            LogStore.add("Vless", "ERROR " + e.message)
+            false
         }
-        val cfg = buildConfig(input)
-        LogStore.add("Vless", "config=" + cfg.take(300))
-        f.writeText(cfg)
-        val log = File(home(ctx), "client.log")
-        if (log.exists()) log.delete()
-        val pb = ProcessBuilder(lib(ctx), "run", "-c", f.absolutePath)
-        pb.environment()["HOME"] = home(ctx).absolutePath
-        pb.redirectErrorStream(true)
-        pb.redirectOutput(log)
-        proc = pb.start()
-        Thread.sleep(2500)
-        val tail = if (log.exists()) log.readText().takeLast(500).replace('\n', ' ') else ""
-        LogStore.add("Vless", "start: alive=" + (proc?.isAlive == true) + " log=" + tail)
-        true
-    } catch (e: Exception) {
-        LogStore.add("Vless", "ERROR " + e.message); false
     }
 
     fun stop(ctx: Context) {
