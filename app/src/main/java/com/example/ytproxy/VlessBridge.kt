@@ -196,8 +196,9 @@ object VlessBridge {
                 return false
             }
             val cfg = buildConfig(input)
-            LogStore.add("Vless", "config=" + cfg.take(300))
+            LogStore.add("Vless", "config=" + cfg)
             f.writeText(cfg)
+            LogStore.add("Vless", "file_full=" + f.readText())
             val log = File(home(ctx), "client.log")
             if (log.exists()) log.delete()
             val pb = ProcessBuilder(lib(ctx), "run", "-c", f.absolutePath)
