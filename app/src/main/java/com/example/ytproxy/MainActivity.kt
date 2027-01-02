@@ -66,6 +66,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.net.Socket
 import java.net.InetAddress
+import com.example.ytproxy.MieruBridge
+import com.example.ytproxy.VlessBridge
+import com.example.ytproxy.AwgBridge
+import com.example.ytproxy.LogStore
 
 class MainActivity : ComponentActivity() {
     private var vpnConnected by mutableStateOf(false)
