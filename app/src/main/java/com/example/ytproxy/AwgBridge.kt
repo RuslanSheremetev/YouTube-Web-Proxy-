@@ -132,6 +132,7 @@ object AwgBridge {
         val pb = ProcessBuilder(lib(ctx), "awg0")
         pb.environment()["WG_TUN_SOCKET"] = "@ytproxy-awg-tun"
         pb.environment()["WG_PROCESS_FOREGROUND"] = "1"
+        pb.environment()["WG_SOCKET_DIR"] = dir(ctx).absolutePath
         pb.environment()["WG_ANDROID"] = "1"
         pb.redirectErrorStream(true); pb.redirectOutput(log)
         proc = pb.start()
@@ -150,7 +151,10 @@ object AwgBridge {
         LogStore.add("Awg", "tun fd sent")
         var waited = 0
         while (!uapiSock.exists() && waited < 6000) { Thread.sleep(100); waited += 100 }
-        if (!uapiSock.exists()) throw IllegalStateException("no uapi socket; log=" + tail(log))
+        if (!uapiSock.exists()) {
+            val listing = dir(ctx).listFiles()?.joinToString { it.name } ?: "empty"
+            throw IllegalStateException("no uapi socket in " + dir(ctx).absolutePath + " [" + listing + "]; log=" + tail(log))
+        }
         val ls = LocalSocket()
         ls.connect(LocalSocketAddress(uapiSock.absolutePath, LocalSocketAddress.Namespace.FILESYSTEM))
         ls.outputStream.write(buildUapi(input).toByteArray())
