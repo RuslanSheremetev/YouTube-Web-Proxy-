@@ -12,8 +12,28 @@ object ByeDpiBridge {
 
     private fun home(ctx: Context) = File(ctx.filesDir, "byedpi-home").apply { mkdirs() }
 
+    private fun tokenize(input: String): List<String> {
+        val out = mutableListOf<String>()
+        val sb = StringBuilder()
+        var quote = 0
+        var has = false
+        for (ch in input.trim()) {
+            val c = ch.code
+            when {
+                quote != 0 -> if (c == quote) quote = 0 else sb.append(ch)
+                c == 34 || c == 39 -> { quote = c; has = true }
+                ch.isWhitespace() -> {
+                    if (sb.isNotEmpty() || has) { out.add(sb.toString()); sb.setLength(0); has = false }
+                }
+                else -> sb.append(ch)
+            }
+        }
+        if (sb.isNotEmpty() || has) out.add(sb.toString())
+        return out
+    }
+
     private fun parseArgs(input: String): List<String> {
-        var toks = input.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        var toks = tokenize(input)
         if (toks.isNotEmpty() && (toks[0] == "ciadpi" || toks[0] == "byedpi" || toks[0].endsWith("/ciadpi")))
             toks = toks.drop(1)
         val out = mutableListOf<String>()
