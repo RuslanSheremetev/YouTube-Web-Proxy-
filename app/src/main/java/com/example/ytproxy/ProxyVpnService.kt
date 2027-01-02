@@ -70,11 +70,21 @@ class ProxyVpnService : VpnService() {
         val allowedApps = getSharedPreferences("ytproxy", MODE_PRIVATE)
             .getStringSet("allowed_apps", emptySet()) ?: emptySet()
         
-        val builder = Builder()
-            .setSession("YT Proxy")
-            .addAddress("10.0.0.2", 32)
-            .addDnsServer("8.8.8.8")
-            .setMtu(1500)
+        val awgPrefs = getSharedPreferences("ytproxy", MODE_PRIVATE)
+        val trEarly = awgPrefs.getString("transport", "tls") ?: "tls"
+        val awgConf = awgPrefs.getString("awg_config", "") ?: ""
+        val builder = Builder().setSession("YT Proxy")
+        if (trEarly == "awg") {
+            val addr = AwgBridge.confValue(awgConf, "Address").substringBefore(',').trim()
+            val aip = addr.substringBefore('/')
+            val pfx = addr.substringAfter('/', "32").toIntOrNull() ?: 32
+            builder.addAddress(if (aip.isNotEmpty()) aip else "10.0.0.2", pfx)
+            val dns = AwgBridge.confValue(awgConf, "DNS").substringBefore(',').trim()
+            builder.addDnsServer(if (dns.isNotEmpty()) dns else "8.8.8.8")
+            builder.setMtu(AwgBridge.confValue(awgConf, "MTU").toIntOrNull() ?: 1280)
+        } else {
+            builder.addAddress("10.0.0.2", 32).addDnsServer("8.8.8.8").setMtu(1500)
+        }
 
         // Маршрут всегда: пустой список = проксировать ВСЁ
         builder.addRoute("0.0.0.0", 0)
@@ -104,26 +114,42 @@ class ProxyVpnService : VpnService() {
             NaiveBridge.stop(this)
             VlessBridge.stop(this)
             MieruBridge.stop(this)
+            AwgBridge.stop(this)
             MieruBridge.start(this, trPrefs.getString("mieru_config", "") ?: "")
         } else if (transport == "naive") {
             try { socks.stop() } catch (_: Exception) {}
             MieruBridge.stop(this)
+            AwgBridge.stop(this)
             VlessBridge.stop(this)
             NaiveBridge.stop(this)
             NaiveBridge.start(this, trPrefs.getString("naive_config", "") ?: "")
         } else if (transport == "vless") {
             try { socks.stop() } catch (_: Exception) {}
             MieruBridge.stop(this)
+            AwgBridge.stop(this)
             NaiveBridge.stop(this)
             VlessBridge.stop(this)
             val vlessCfg = trPrefs.getString("vless_config", "") ?: ""
             LogStore.add("Vpn", "vless_config len=" + vlessCfg.length + " head=" + vlessCfg.take(50))
             VlessBridge.start(this, vlessCfg)
-        } else {
+        } else if (transport == "awg") {
+            try { socks.stop() } catch (_: Exception) {}
             MieruBridge.stop(this)
             NaiveBridge.stop(this)
             VlessBridge.stop(this)
+            AwgBridge.stop(this)
+            AwgBridge.start(this, tun!!.fd, trPrefs.getString("awg_config", "") ?: "")
+        } else {
+            MieruBridge.stop(this)
+            AwgBridge.stop(this)
+            NaiveBridge.stop(this)
+            VlessBridge.stop(this)
             socks.start()
+        }
+
+        if (transport == "awg") {
+            LogStore.add("Vpn", "connected")
+            return
         }
 
         val ndir = applicationInfo.nativeLibraryDir
@@ -142,6 +168,7 @@ class ProxyVpnService : VpnService() {
     private fun stopVpn() {
         LogStore.add("Vpn", "stopVpn")
         try { HevBridge.stopSafe() } catch (_: Throwable) {}
+        AwgBridge.stop(this)
         try { socks.stop() } catch (_: Throwable) {}
         try { tun?.close() } catch (_: Throwable) {}
         tun = null

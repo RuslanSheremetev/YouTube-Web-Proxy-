@@ -132,6 +132,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
     var mieruCfg by remember { mutableStateOf(prefs.getString("mieru_config", "") ?: "") }
     var naiveCfg by remember { mutableStateOf(prefs.getString("naive_config", "") ?: "") }
     var vlessCfg by remember { mutableStateOf(prefs.getString("vless_config", "") ?: "") }
+    var awgCfg by remember { mutableStateOf(prefs.getString("awg_config", "") ?: "") }
     val mieruHost = remember(mieruCfg) {
         val t = mieruCfg.trim()
         val at = t.lastIndexOf('@')
@@ -151,6 +152,10 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
         val at = t.lastIndexOf('@')
         if (at > 0) t.substring(at + 1).substringBefore(':').substringBefore('?').substringBefore('/')
         else ""
+    }
+    val awgHost = remember(awgCfg) {
+        val m = Regex("(?im)^\\s*Endpoint\\s*=\\s*([^:\\s]+)").find(awgCfg)
+        m?.groupValues?.get(1) ?: ""
     }
     val pm = ctx.packageManager
     var selectedApps by remember { mutableStateOf(prefs.getStringSet("allowed_apps", emptySet()) ?: emptySet()) }
@@ -203,7 +208,11 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
                 prefs.edit().putString("vless_config", vlessCfg.trim()).apply()
                 LogStore.add("Main", "saved vless_config len=" + vlessCfg.trim().length + " head=" + vlessCfg.trim().take(50))
             },
-            onClearVless = { vlessCfg = ""; prefs.edit().remove("vless_config").apply() }
+            onClearVless = { vlessCfg = ""; prefs.edit().remove("vless_config").apply() },
+            awgCfg = awgCfg,
+            onAwgChange = { awgCfg = it },
+            onSaveAwg = { prefs.edit().putString("awg_config", awgCfg.trim()).apply() },
+            onClearAwg = { awgCfg = ""; prefs.edit().remove("awg_config").apply() }
         )
     } else if (sc == "proxy") {
         ProxyScreen(
@@ -244,6 +253,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
             mieruHost = mieruHost,
             naiveHost = naiveHost,
             vlessHost = vlessHost,
+            awgHost = awgHost,
             onSelectTransport = { transport = it; onSelectTransport(it) },
             onExit = onExit
         )
@@ -382,7 +392,11 @@ fun TokenScreen(
     vlessCfg: String,
     onVlessChange: (String) -> Unit,
     onSaveVless: () -> Unit,
-    onClearVless: () -> Unit
+    onClearVless: () -> Unit,
+    awgCfg: String,
+    onAwgChange: (String) -> Unit,
+    onSaveAwg: () -> Unit,
+    onClearAwg: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Row(
@@ -596,6 +610,53 @@ fun TokenScreen(
                     Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(text = "AmneziaWG конфиг (.conf)", color = Color(0xFF8B8B93), fontSize = 11.sp)
+                BasicTextField(
+                    value = awgCfg,
+                    onValueChange = onAwgChange,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    cursorBrush = SolidColor(Color(0xFF6D5DFC)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 120.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF111114))
+                        .border(1.dp, Color(0xFF26262C), RoundedCornerShape(12.dp))
+                        .padding(13.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF6D5DFC))
+                        .clickable { onSaveAwg() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Сохранить", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1D1D23))
+                        .clickable { onClearAwg() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
@@ -612,6 +673,7 @@ fun MainScreen(
     mieruHost: String,
     naiveHost: String,
     vlessHost: String,
+    awgHost: String,
     onSelectTransport: (String) -> Unit,
     onExit: () -> Unit
 ) {
@@ -692,6 +754,15 @@ fun MainScreen(
                         active = transport == "vless",
                         connected = connected,
                         onClick = { onSelectTransport("vless") }
+                    )
+                }
+                if (awgHost.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    ServerRow(
+                        label = "AWG · $awgHost",
+                        active = transport == "awg",
+                        connected = connected,
+                        onClick = { onSelectTransport("awg") }
                     )
                 }
                 Spacer(Modifier.height(36.dp))
