@@ -131,11 +131,11 @@ object VlessBridge {
 
         val ip = resolveHost(host)
 
-        val user = JSONObject().put("id", uuid).put("encryption", "none")
         val settings = JSONObject()
             .put("address", ip)
             .put("port", port)
-            .put("users", JSONArray().put(user))
+            .put("id", uuid)
+            .put("encryption", "none")
 
         val stream = JSONObject()
             .put("network", type)
