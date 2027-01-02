@@ -132,6 +132,7 @@ object AwgBridge {
         val pb = ProcessBuilder(lib(ctx), "awg0")
         pb.environment()["WG_TUN_SOCKET"] = "@ytproxy-awg-tun"
         pb.environment()["WG_PROCESS_FOREGROUND"] = "1"
+        pb.environment()["WG_ANDROID"] = "1"
         pb.redirectErrorStream(true); pb.redirectOutput(log)
         proc = pb.start()
         // watchdog: LocalServerSocket не умеет таймаут; закрываем через 6с чтобы accept не висел
