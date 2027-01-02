@@ -136,6 +136,7 @@ object VlessBridge {
             .put("port", port)
             .put("id", uuid)
             .put("encryption", "none")
+            .put("flow", "xtls-rprx-vision")
 
         val stream = JSONObject()
             .put("network", type)
