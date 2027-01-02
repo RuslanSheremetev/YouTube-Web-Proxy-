@@ -82,6 +82,7 @@ object VlessBridge {
             if (kv.size == 2) kv[0] to URLDecoder.decode(kv[1], "UTF-8") else null
         }.toMap()
 
+        LogStore.add("Vless", "parsed uuid=[" + uuid + "] host=" + host + " port=" + port)
         return mapOf(
             "uuid" to uuid,
             "host" to host,
@@ -188,7 +189,10 @@ object VlessBridge {
 
     fun start(ctx: Context, input: String): Boolean = try {
         val f = File(ctx.filesDir, "vless-config.json")
-        f.writeText(buildConfig(input))
+        LogStore.add("Vless", "input=" + input.take(100))
+        val cfg = buildConfig(input)
+        LogStore.add("Vless", "config=" + cfg.take(300))
+        f.writeText(cfg)
         val log = File(home(ctx), "client.log")
         if (log.exists()) log.delete()
         val pb = ProcessBuilder(lib(ctx), "run", "-c", f.absolutePath)
