@@ -92,7 +92,7 @@ object AwgBridge {
         proc = pb.start()
         var waited = 0
         while (!sock.exists() && waited < 4000) { Thread.sleep(100); waited += 100 }
-        if (!sock.exists()) { LogStore.add("Awg", "no socket; log=" + tail(log)); return false }
+        if (!sock.exists()) throw IllegalStateException("no socket; log=" + tail(log))
         val ls = LocalSocket()
         ls.connect(LocalSocketAddress(sock.absolutePath, LocalSocketAddress.Namespace.FILESYSTEM))
         ls.outputStream.write(buildUapi(input).toByteArray())

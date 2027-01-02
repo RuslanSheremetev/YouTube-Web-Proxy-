@@ -115,11 +115,13 @@ class ProxyVpnService : VpnService() {
             VlessBridge.stop(this)
             MieruBridge.stop(this)
             AwgBridge.stop(this)
+            ByeDpiBridge.stop(this)
             MieruBridge.start(this, trPrefs.getString("mieru_config", "") ?: "")
         } else if (transport == "naive") {
             try { socks.stop() } catch (_: Exception) {}
             MieruBridge.stop(this)
             AwgBridge.stop(this)
+            ByeDpiBridge.stop(this)
             VlessBridge.stop(this)
             NaiveBridge.stop(this)
             NaiveBridge.start(this, trPrefs.getString("naive_config", "") ?: "")
@@ -127,6 +129,7 @@ class ProxyVpnService : VpnService() {
             try { socks.stop() } catch (_: Exception) {}
             MieruBridge.stop(this)
             AwgBridge.stop(this)
+            ByeDpiBridge.stop(this)
             NaiveBridge.stop(this)
             VlessBridge.stop(this)
             val vlessCfg = trPrefs.getString("vless_config", "") ?: ""
@@ -138,11 +141,21 @@ class ProxyVpnService : VpnService() {
             NaiveBridge.stop(this)
             VlessBridge.stop(this)
             AwgBridge.stop(this)
+            ByeDpiBridge.stop(this)
             try { android.system.Os.fcntlInt(tun!!.fileDescriptor, android.system.OsConstants.F_SETFD, 0) } catch (_: Exception) {}
             AwgBridge.start(this, tun!!.fd, trPrefs.getString("awg_config", "") ?: "")
+        } else if (transport == "byedpi") {
+            try { socks.stop() } catch (_: Exception) {}
+            MieruBridge.stop(this)
+            AwgBridge.stop(this)
+            NaiveBridge.stop(this)
+            VlessBridge.stop(this)
+            ByeDpiBridge.stop(this)
+            ByeDpiBridge.start(this, trPrefs.getString("byedpi_config", "") ?: "")
         } else {
             MieruBridge.stop(this)
             AwgBridge.stop(this)
+            ByeDpiBridge.stop(this)
             NaiveBridge.stop(this)
             VlessBridge.stop(this)
             socks.start()
@@ -170,6 +183,7 @@ class ProxyVpnService : VpnService() {
         LogStore.add("Vpn", "stopVpn")
         try { HevBridge.stopSafe() } catch (_: Throwable) {}
         AwgBridge.stop(this)
+        ByeDpiBridge.stop(this)
         try { socks.stop() } catch (_: Throwable) {}
         try { tun?.close() } catch (_: Throwable) {}
         tun = null

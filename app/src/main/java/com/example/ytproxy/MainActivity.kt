@@ -133,6 +133,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
     var naiveCfg by remember { mutableStateOf(prefs.getString("naive_config", "") ?: "") }
     var vlessCfg by remember { mutableStateOf(prefs.getString("vless_config", "") ?: "") }
     var awgCfg by remember { mutableStateOf(prefs.getString("awg_config", "") ?: "") }
+    var byedpiCfg by remember { mutableStateOf(prefs.getString("byedpi_config", "") ?: "") }
     val mieruHost = remember(mieruCfg) {
         val t = mieruCfg.trim()
         val at = t.lastIndexOf('@')
@@ -157,6 +158,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
         val m = Regex("(?im)^\\s*Endpoint\\s*=\\s*([^:\\s]+)").find(awgCfg)
         m?.groupValues?.get(1) ?: ""
     }
+    val byedpiHost = remember(byedpiCfg) { if (byedpiCfg.isNotBlank()) "локально" else "" }
     val pm = ctx.packageManager
     var selectedApps by remember { mutableStateOf(prefs.getStringSet("allowed_apps", emptySet()) ?: emptySet()) }
     // При запуске показываем файл last.log, если он есть
@@ -212,7 +214,11 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
             awgCfg = awgCfg,
             onAwgChange = { awgCfg = it },
             onSaveAwg = { prefs.edit().putString("awg_config", awgCfg.trim()).apply() },
-            onClearAwg = { awgCfg = ""; prefs.edit().remove("awg_config").apply() }
+            onClearAwg = { awgCfg = ""; prefs.edit().remove("awg_config").apply() },
+            byedpiCfg = byedpiCfg,
+            onByedpiChange = { byedpiCfg = it },
+            onSaveByedpi = { prefs.edit().putString("byedpi_config", byedpiCfg.trim()).apply() },
+            onClearByedpi = { byedpiCfg = ""; prefs.edit().remove("byedpi_config").apply() }
         )
     } else if (sc == "proxy") {
         ProxyScreen(
@@ -254,6 +260,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
             naiveHost = naiveHost,
             vlessHost = vlessHost,
             awgHost = awgHost,
+            byedpiHost = byedpiHost,
             onSelectTransport = { transport = it; onSelectTransport(it) },
             onExit = onExit
         )
@@ -396,7 +403,11 @@ fun TokenScreen(
     awgCfg: String,
     onAwgChange: (String) -> Unit,
     onSaveAwg: () -> Unit,
-    onClearAwg: () -> Unit
+    onClearAwg: () -> Unit,
+    byedpiCfg: String,
+    onByedpiChange: (String) -> Unit,
+    onSaveByedpi: () -> Unit,
+    onClearByedpi: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Row(
@@ -657,6 +668,53 @@ fun TokenScreen(
                     Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(text = "ByeDPI стратегия (аргументы)", color = Color(0xFF8B8B93), fontSize = 11.sp)
+                BasicTextField(
+                    value = byedpiCfg,
+                    onValueChange = onByedpiChange,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    cursorBrush = SolidColor(Color(0xFF6D5DFC)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 96.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF111114))
+                        .border(1.dp, Color(0xFF26262C), RoundedCornerShape(12.dp))
+                        .padding(13.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF6D5DFC))
+                        .clickable { onSaveByedpi() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Сохранить", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1D1D23))
+                        .clickable { onClearByedpi() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Очистить", color = Color(0xFFCFCFD6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
@@ -674,6 +732,7 @@ fun MainScreen(
     naiveHost: String,
     vlessHost: String,
     awgHost: String,
+    byedpiHost: String,
     onSelectTransport: (String) -> Unit,
     onExit: () -> Unit
 ) {
@@ -763,6 +822,15 @@ fun MainScreen(
                         active = transport == "awg",
                         connected = connected,
                         onClick = { onSelectTransport("awg") }
+                    )
+                }
+                if (byedpiHost.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    ServerRow(
+                        label = "ByeDPI · $byedpiHost",
+                        active = transport == "byedpi",
+                        connected = connected,
+                        onClick = { onSelectTransport("byedpi") }
                     )
                 }
                 Spacer(Modifier.height(36.dp))
