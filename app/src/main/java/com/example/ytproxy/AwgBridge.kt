@@ -134,12 +134,12 @@ object AwgBridge {
         pb.environment()["WG_PROCESS_FOREGROUND"] = "1"
         pb.redirectErrorStream(true); pb.redirectOutput(log)
         proc = pb.start()
-        srv.soTimeout = 6000
+        srv.setSoTimeout(6000)
         val c = srv.accept()
         c.setFileDescriptorsForSend(arrayOf(tun.fileDescriptor))
         c.outputStream.write(1)
         c.outputStream.flush()
-        c.soTimeout = 6000
+        c.setSoTimeout(6000)
         try { c.inputStream.read() } catch (_: Exception) {}
         c.close(); srv.close()
         LogStore.add("Awg", "tun fd sent")

@@ -262,7 +262,17 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
             awgHost = awgHost,
             byedpiHost = byedpiHost,
             onSelectTransport = { transport = it; onSelectTransport(it) },
-            onExit = onExit
+            onExit = onExit,
+            onDeleteTransport = { t ->
+                when (t) {
+                    "mieru" -> { mieruCfg = ""; prefs.edit().remove("mieru_config").apply() }
+                    "naive" -> { naiveCfg = ""; prefs.edit().remove("naive_config").apply() }
+                    "vless" -> { vlessCfg = ""; prefs.edit().remove("vless_config").apply() }
+                    "awg" -> { awgCfg = ""; prefs.edit().remove("awg_config").apply() }
+                    "byedpi" -> { byedpiCfg = ""; prefs.edit().remove("byedpi_config").apply() }
+                }
+                if (transport == t) { transport = "tls"; onSelectTransport("tls") }
+            }
         )
     }
     
@@ -734,7 +744,8 @@ fun MainScreen(
     awgHost: String,
     byedpiHost: String,
     onSelectTransport: (String) -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onDeleteTransport: (String) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -794,7 +805,8 @@ fun MainScreen(
                         label = "Mieru · $mieruHost",
                         active = transport == "mieru",
                         connected = connected,
-                        onClick = { onSelectTransport("mieru") }
+                        onClick = { onSelectTransport("mieru") },
+                        onDelete = { onDeleteTransport("mieru") }
                     )
                 }
                 if (naiveHost.isNotEmpty()) {
@@ -803,7 +815,8 @@ fun MainScreen(
                         label = "Naive · $naiveHost",
                         active = transport == "naive",
                         connected = connected,
-                        onClick = { onSelectTransport("naive") }
+                        onClick = { onSelectTransport("naive") },
+                        onDelete = { onDeleteTransport("naive") }
                     )
                 }
                 if (vlessHost.isNotEmpty()) {
@@ -812,7 +825,8 @@ fun MainScreen(
                         label = "VLESS · $vlessHost",
                         active = transport == "vless",
                         connected = connected,
-                        onClick = { onSelectTransport("vless") }
+                        onClick = { onSelectTransport("vless") },
+                        onDelete = { onDeleteTransport("vless") }
                     )
                 }
                 if (awgHost.isNotEmpty()) {
@@ -821,7 +835,8 @@ fun MainScreen(
                         label = "AWG · $awgHost",
                         active = transport == "awg",
                         connected = connected,
-                        onClick = { onSelectTransport("awg") }
+                        onClick = { onSelectTransport("awg") },
+                        onDelete = { onDeleteTransport("awg") }
                     )
                 }
                 if (byedpiHost.isNotEmpty()) {
@@ -830,7 +845,8 @@ fun MainScreen(
                         label = "ByeDPI · $byedpiHost",
                         active = transport == "byedpi",
                         connected = connected,
-                        onClick = { onSelectTransport("byedpi") }
+                        onClick = { onSelectTransport("byedpi") },
+                        onDelete = { onDeleteTransport("byedpi") }
                     )
                 }
                 Spacer(Modifier.height(36.dp))
@@ -1047,7 +1063,7 @@ fun ProxyScreen(
 
 // ===== СТРОКА-СЕРВЕР: точка + имя; активная ярче, тап = выбор транспорта =====
 @Composable
-fun ServerRow(label: String, active: Boolean, connected: Boolean, onClick: () -> Unit) {
+fun ServerRow(label: String, active: Boolean, connected: Boolean, onClick: () -> Unit, onDelete: (() -> Unit)? = null) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
@@ -1074,5 +1090,19 @@ fun ServerRow(label: String, active: Boolean, connected: Boolean, onClick: () ->
             fontSize = 13.sp,
             letterSpacing = 0.4.sp
         )
+        if (onDelete != null) {
+            Spacer(Modifier.width(4.dp))
+            Box(
+                modifier = Modifier.size(24.dp).clip(CircleShape).clickable { onDelete() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Remove",
+                    tint = Color(0xFF5A5A62),
+                    modifier = Modifier.size(12.dp)
+                )
+            }
+        }
     }
 }
