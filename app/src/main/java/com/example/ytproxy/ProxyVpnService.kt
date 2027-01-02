@@ -138,6 +138,7 @@ class ProxyVpnService : VpnService() {
             NaiveBridge.stop(this)
             VlessBridge.stop(this)
             AwgBridge.stop(this)
+            try { android.system.Os.fcntlInt(tun!!.fileDescriptor, android.system.OsConstants.F_SETFD, 0) } catch (_: Exception) {}
             AwgBridge.start(this, tun!!.fd, trPrefs.getString("awg_config", "") ?: "")
         } else {
             MieruBridge.stop(this)
