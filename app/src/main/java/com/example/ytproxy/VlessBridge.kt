@@ -182,7 +182,7 @@ object VlessBridge {
             .put("settings", JSONObject().put("udp", false))
 
         return JSONObject()
-            .put("log", JSONObject().put("loglevel", "warning"))
+            .put("log", JSONObject().put("loglevel", "debug"))
             .put("inbounds", JSONArray().put(inbound))
             .put("outbounds", JSONArray().put(outbound))
             .toString()
@@ -208,7 +208,7 @@ object VlessBridge {
             pb.redirectOutput(log)
             proc = pb.start()
             Thread.sleep(2500)
-            val tail = if (log.exists()) log.readText().takeLast(500).replace('\n', ' ') else ""
+            val tail = if (log.exists()) log.readText().takeLast(3000).replace('\n', ' ') else ""
             LogStore.add("Vless", "start: alive=" + (proc?.isAlive == true) + " log=" + tail)
             true
         } catch (e: Exception) {
