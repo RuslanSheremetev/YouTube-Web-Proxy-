@@ -66,6 +66,12 @@ class ProxyVpnService : VpnService() {
     private fun startVpn() {
         if (tun != null) return
         LogStore.add("Vpn", "startVpn")
+        // Android по умолчанию запрещает сеть на main-потоке (NetworkOnMainThreadException):
+        // из-за этого падали LocalSocket.accept (AWG) и ВСЕ DNS-резолверы (VLESS/mieru)
+        try {
+            android.os.StrictMode.setThreadPolicy(
+                android.os.StrictMode.ThreadPolicy.Builder().permitNetwork().build())
+        } catch (_: Exception) {}
 
         val allowedApps = getSharedPreferences("ytproxy", MODE_PRIVATE)
             .getStringSet("allowed_apps", emptySet()) ?: emptySet()

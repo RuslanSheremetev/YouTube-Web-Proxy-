@@ -139,6 +139,7 @@ object AwgBridge {
             try { Thread.sleep(6000); srv.close() } catch (_: Exception) {}
         }.start()
         val c = srv.accept()
+        LogStore.add("Awg", "daemon connected")
         c.setFileDescriptorsForSend(arrayOf(tun.fileDescriptor))
         c.outputStream.write(1)
         c.outputStream.flush()
@@ -159,7 +160,8 @@ object AwgBridge {
         LogStore.add("Awg", "start: alive=" + (proc?.isAlive == true) + " log=" + tail(log))
         resp.contains("errno=0")
     } catch (e: Exception) {
-        LogStore.add("Awg", "ERROR " + e.message); false
+        LogStore.add("Awg", "ERROR " + e.javaClass.simpleName + ": " + e.message +
+            " @ " + (e.stackTrace.firstOrNull()?.toString() ?: "?")); false
     }
 
     fun stop(ctx: Context) {
