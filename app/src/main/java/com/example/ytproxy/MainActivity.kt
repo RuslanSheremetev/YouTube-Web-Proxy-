@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -87,7 +88,8 @@ class MainActivity : ComponentActivity() {
                     getSharedPreferences("ytproxy", MODE_PRIVATE)
                         .edit().putString("transport", t).apply()
                     if (vpnConnected) restartVpn()
-                }
+                },
+                onExit = { stopVpn(); finish() }
             )
         }
     }
@@ -117,7 +119,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String) -> Unit) {
+fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String) -> Unit, onExit: () -> Unit) {
     val ctx = LocalContext.current
     var logs by remember { mutableStateOf(LogStore.snapshot()) }
     val prefs = ctx.getSharedPreferences("ytproxy", Context.MODE_PRIVATE)
@@ -242,7 +244,8 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
             mieruHost = mieruHost,
             naiveHost = naiveHost,
             vlessHost = vlessHost,
-            onSelectTransport = { transport = it; onSelectTransport(it) }
+            onSelectTransport = { transport = it; onSelectTransport(it) },
+            onExit = onExit
         )
     }
     
@@ -609,7 +612,8 @@ fun MainScreen(
     mieruHost: String,
     naiveHost: String,
     vlessHost: String,
-    onSelectTransport: (String) -> Unit
+    onSelectTransport: (String) -> Unit,
+    onExit: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -625,16 +629,29 @@ fun MainScreen(
                     fontSize = 13.sp,
                     letterSpacing = 2.sp
                 )
-                Box(
-                    modifier = Modifier.size(40.dp).clip(CircleShape).clickable { showMenu = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.MoreVert,
-                        contentDescription = "Menu",
-                        tint = Color(0xFFCFCFD6),
-                        modifier = Modifier.size(22.dp)
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onExit() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Exit",
+                            tint = Color(0xFF8B8B93),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.size(40.dp).clip(CircleShape).clickable { showMenu = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = "Menu",
+                            tint = Color(0xFFCFCFD6),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
             Column(

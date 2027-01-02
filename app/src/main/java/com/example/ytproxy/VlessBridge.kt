@@ -222,6 +222,8 @@ object VlessBridge {
             proc?.let { if (it.isAlive) it.destroyForcibly() }
             proc = null
             try { ProcessBuilder("pkill", "-f", "libxray.so").start().waitFor(3, TimeUnit.SECONDS) } catch (_: Exception) { }
+            val lg = File(home(ctx), "client.log")
+            if (lg.exists()) LogStore.add("Vless", "tail: " + lg.readText().takeLast(700).replace('\n', ' '))
             LogStore.add("Vless", "stopped")
         } catch (_: Exception) { }
     }
