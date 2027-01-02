@@ -126,7 +126,7 @@ object AwgBridge {
         if (f.exists()) f.readText().takeLast(400).replace('\n', ' ') else ""
 
     fun start(ctx: Context, tun: ParcelFileDescriptor, input: String): Boolean = try {
-        val uapiSock = File(dir(ctx), "awg0.sock"); if (uapiSock.exists()) uapiSock.delete()
+        dir(ctx).listFiles()?.filter { it.name.endsWith(".sock") }?.forEach { it.delete() }
         val log = File(dir(ctx), "client.log"); if (log.exists()) log.delete()
         val srv = LocalServerSocket("ytproxy-awg-tun")
         val pb = ProcessBuilder(lib(ctx), "awg0")
@@ -149,12 +149,18 @@ object AwgBridge {
         try { c.inputStream.read() } catch (_: Exception) {}
         c.close(); srv.close()
         LogStore.add("Awg", "tun fd sent")
+        var sockFile: File? = null
         var waited = 0
-        while (!uapiSock.exists() && waited < 6000) { Thread.sleep(100); waited += 100 }
-        if (!uapiSock.exists()) {
+        while (waited < 6000) {
+            sockFile = dir(ctx).listFiles()?.firstOrNull { it.name.endsWith(".sock") }
+            if (sockFile != null) break
+            Thread.sleep(100); waited += 100
+        }
+        val uapiSock = sockFile ?: run {
             val listing = dir(ctx).listFiles()?.joinToString { it.name } ?: "empty"
             throw IllegalStateException("no uapi socket in " + dir(ctx).absolutePath + " [" + listing + "]; log=" + tail(log))
         }
+        LogStore.add("Awg", "uapi socket: " + uapiSock.name)
         val ls = LocalSocket()
         ls.connect(LocalSocketAddress(uapiSock.absolutePath, LocalSocketAddress.Namespace.FILESYSTEM))
         ls.outputStream.write(buildUapi(input).toByteArray())
@@ -175,7 +181,7 @@ object AwgBridge {
             proc = null
             val log = File(dir(ctx), "client.log")
             if (log.exists()) LogStore.add("Awg", "tail: " + tail(log))
-            File(dir(ctx), "awg0.sock").delete()
+            dir(ctx).listFiles()?.filter { it.name.endsWith(".sock") }?.forEach { it.delete() }
             LogStore.add("Awg", "stopped")
         } catch (_: Exception) { }
     }
