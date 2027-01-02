@@ -271,7 +271,7 @@ fun Screen(connected: Boolean, onToggle: () -> Unit, onSelectTransport: (String)
                     "awg" -> { awgCfg = ""; prefs.edit().remove("awg_config").apply() }
                     "byedpi" -> { byedpiCfg = ""; prefs.edit().remove("byedpi_config").apply() }
                 }
-                if (transport == t) { transport = "tls"; onSelectTransport("tls") }
+                if (t != "tls" && transport == t) { transport = "tls"; onSelectTransport("tls") }
             }
         )
     }
@@ -763,12 +763,12 @@ fun MainScreen(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onExit() },
+                        modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onDeleteTransport(transport) },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Default.Close,
-                            contentDescription = "Exit",
+                            contentDescription = "Delete server",
                             tint = Color(0xFF8B8B93),
                             modifier = Modifier.size(20.dp)
                         )
@@ -805,8 +805,7 @@ fun MainScreen(
                         label = "Mieru · $mieruHost",
                         active = transport == "mieru",
                         connected = connected,
-                        onClick = { onSelectTransport("mieru") },
-                        onDelete = { onDeleteTransport("mieru") }
+                        onClick = { onSelectTransport("mieru") }
                     )
                 }
                 if (naiveHost.isNotEmpty()) {
@@ -815,8 +814,7 @@ fun MainScreen(
                         label = "Naive · $naiveHost",
                         active = transport == "naive",
                         connected = connected,
-                        onClick = { onSelectTransport("naive") },
-                        onDelete = { onDeleteTransport("naive") }
+                        onClick = { onSelectTransport("naive") }
                     )
                 }
                 if (vlessHost.isNotEmpty()) {
@@ -825,8 +823,7 @@ fun MainScreen(
                         label = "VLESS · $vlessHost",
                         active = transport == "vless",
                         connected = connected,
-                        onClick = { onSelectTransport("vless") },
-                        onDelete = { onDeleteTransport("vless") }
+                        onClick = { onSelectTransport("vless") }
                     )
                 }
                 if (awgHost.isNotEmpty()) {
@@ -835,8 +832,7 @@ fun MainScreen(
                         label = "AWG · $awgHost",
                         active = transport == "awg",
                         connected = connected,
-                        onClick = { onSelectTransport("awg") },
-                        onDelete = { onDeleteTransport("awg") }
+                        onClick = { onSelectTransport("awg") }
                     )
                 }
                 if (byedpiHost.isNotEmpty()) {
@@ -845,8 +841,7 @@ fun MainScreen(
                         label = "ByeDPI · $byedpiHost",
                         active = transport == "byedpi",
                         connected = connected,
-                        onClick = { onSelectTransport("byedpi") },
-                        onDelete = { onDeleteTransport("byedpi") }
+                        onClick = { onSelectTransport("byedpi") }
                     )
                 }
                 Spacer(Modifier.height(36.dp))
@@ -1090,19 +1085,6 @@ fun ServerRow(label: String, active: Boolean, connected: Boolean, onClick: () ->
             fontSize = 13.sp,
             letterSpacing = 0.4.sp
         )
-        if (onDelete != null) {
-            Spacer(Modifier.width(4.dp))
-            Box(
-                modifier = Modifier.size(24.dp).clip(CircleShape).clickable { onDelete() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = "Remove",
-                    tint = Color(0xFF5A5A62),
-                    modifier = Modifier.size(12.dp)
-                )
-            }
-        }
+
     }
 }

@@ -134,7 +134,10 @@ object AwgBridge {
         pb.environment()["WG_PROCESS_FOREGROUND"] = "1"
         pb.redirectErrorStream(true); pb.redirectOutput(log)
         proc = pb.start()
-        srv.setSoTimeout(6000)
+        // watchdog: LocalServerSocket не умеет таймаут; закрываем через 6с чтобы accept не висел
+        Thread {
+            try { Thread.sleep(6000); srv.close() } catch (_: Exception) {}
+        }.start()
         val c = srv.accept()
         c.setFileDescriptorsForSend(arrayOf(tun.fileDescriptor))
         c.outputStream.write(1)
